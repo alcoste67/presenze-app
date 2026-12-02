@@ -11,6 +11,7 @@ interface Cliente {
   indirizzo?: string;
   note?: string;
   creato_il: string;
+  attivo?: boolean;
 }
 
 export default function AnagraticaClientiPage() {
@@ -18,6 +19,10 @@ export default function AnagraticaClientiPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);
   const [formData, setFormData] = useState<Partial<Cliente>>({});
+  const [mergeSource, setMergeSource] = useState<string | null>(null);
+  const [mergeTarget, setMergeTarget] = useState<string | null>(null);
+  const [showMergeModal, setShowMergeModal] = useState(false);
+  const [mergeLoading, setMergeLoading] = useState(false);
 
   useEffect(() => {
     loadClienti();
@@ -75,6 +80,44 @@ export default function AnagraticaClientiPage() {
       }
     } catch (err) {
       console.error("Errore cancellazione:", err);
+    }
+  };
+
+  const startMerge = (clienteId: string) => {
+    setMergeSource(clienteId);
+    setMergeTarget(null);
+    setShowMergeModal(true);
+  };
+
+  const handleMerge = async () => {
+    if (!mergeSource || !mergeTarget) {
+      alert("Seleziona entrambi i clienti");
+      return;
+    }
+
+    setMergeLoading(true);
+    try {
+      const res = await fetch(`/api/clienti/${mergeSource}/merge`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ principalId: mergeTarget }),
+      });
+
+      if (res.ok) {
+        alert("Merge completato con successo");
+        await loadClienti();
+        setShowMergeModal(false);
+        setMergeSource(null);
+        setMergeTarget(null);
+      } else {
+        const err = await res.json();
+        alert(`Errore: ${err.error}`);
+      }
+    } catch (err) {
+      console.error("Errore merge:", err);
+      alert("Errore durante il merge");
+    } finally {
+      setMergeLoading(false);
     }
   };
 
@@ -159,6 +202,12 @@ export default function AnagraticaClientiPage() {
                       Modifica
                     </button>
                     <button
+                      onClick={() => startMerge(cliente.id)}
+                      className="px-3 py-1 bg-purple-600 text-white rounded text-sm hover:bg-purple-700"
+                    >
+                      Merge
+                    </button>
+                    <button
                       onClick={() => handleDelete(cliente.id)}
                       className="px-3 py-1 bg-red-600 text-white rounded text-sm hover:bg-red-700"
                     >
@@ -175,6 +224,67 @@ export default function AnagraticaClientiPage() {
       {clienti.length === 0 && (
         <div className="text-center p-6 text-gray-600">
           Nessun cliente. Creane uno durante la compilazione del rapporto.
+        </div>
+      )}
+
+      {/* Merge Modal */}
+      {showMergeModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg shadow-lg max-w-md w-full p-6">
+            <h2 className="text-xl font-bold mb-4">Merge Clienti</h2>
+
+            <div className="mb-4">
+              <label className="block text-sm font-semibold mb-2">
+                Cliente da eliminare (duplicato)
+              </label>
+              <div className="p-3 bg-gray-100 rounded border border-gray-300">
+                {mergeSource
+                  ? clienti.find((c) => c.id === mergeSource)?.ragione_sociale
+                  : "Non selezionato"}
+              </div>
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-semibold mb-2">
+                Client principale (mantenere)
+              </label>
+              <select
+                value={mergeTarget || ""}
+                onChange={(e) => setMergeTarget(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded"
+              >
+                <option value="">Seleziona cliente...</option>
+                {clienti
+                  .filter((c) => c.id !== mergeSource)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.ragione_sociale}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div className="bg-yellow-50 border border-yellow-200 rounded p-3 mb-4 text-sm text-yellow-800">
+              ⚠️ Tutti i cantieri e rapporti del cliente duplicato verranno ricollegati al cliente principale. Il duplicato sarà disattivato.
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowMergeModal(false)}
+                className="flex-1 px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500"
+                disabled={mergeLoading}
+              >
+                Annulla
+              </button>
+              <button
+                onClick={handleMerge}
+                className="flex-1 px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 disabled:bg-gray-400"
+                disabled={mergeLoading || !mergeTarget}
+              >
+                {mergeLoading ? "Merge in corso..." : "Conferma Merge"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
