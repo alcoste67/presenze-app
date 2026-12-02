@@ -76,6 +76,7 @@ export async function POST(
         inviato_il: new Date().toISOString(),
       })
       .eq("id", id)
+      .eq("azienda_id", aziendaId)
       .select()
       .single();
 

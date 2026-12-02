@@ -45,6 +45,13 @@ export async function POST(
       );
     }
 
+    if (!firmPath) {
+      return NextResponse.json(
+        { error: "Firma richiesta" },
+        { status: 400 }
+      );
+    }
+
     // Aggiorna stato a firmato
     const { data, error } = await supabase
       .from("rapporti_lavoro")
@@ -54,6 +61,7 @@ export async function POST(
         firma_path: firmPath,
       })
       .eq("id", id)
+      .eq("azienda_id", aziendaId)
       .select()
       .single();
 
