@@ -2095,17 +2095,6 @@ export default function HomePage() {
 
         <PushOptIn />
 
-        {promemoriaTimbraturaTipo && !assenzaOggi && !bloccoGiorno && !adminFuniVisibile && (
-          <CorrezioneTimbraturaBanner
-            tipo={promemoriaTimbraturaTipo}
-            cantiereId={cantiereId || null}
-            attivitaTipo={attivitaTipo}
-            onCorretto={() => void refreshUltimaTimbratura(user?.id || null)}
-            loadingCorrezioneUscita={correzioneUscitaInCorso}
-            onCorreggiUscita={(orario) => void handleCorreggiUscitaOggi(orario)}
-          />
-        )}
-
         {/* Alert collaborazioni in attesa */}
         {invitiCollabInAttesa > 0 && (
           <Link href={APP_ROUTES.BACKOFFICE_COLLABORAZIONI}>
@@ -2463,6 +2452,18 @@ export default function HomePage() {
 
         {/* ── Costi commessa (solo responsabili commessa) ── */}
         {!adminFuniVisibile && <CostiCommessaHome />}
+
+        {/* ── Correzione timbrature (in basso per evitare usi accidentali) ── */}
+        {promemoriaTimbraturaTipo && !assenzaOggi && !bloccoGiorno && !adminFuniVisibile && (
+          <CorrezioneTimbraturaBanner
+            tipo={promemoriaTimbraturaTipo}
+            cantiereId={cantiereId || null}
+            attivitaTipo={attivitaTipo}
+            onCorretto={() => void refreshUltimaTimbratura(user?.id || null)}
+            loadingCorrezioneUscita={correzioneUscitaInCorso}
+            onCorreggiUscita={(orario) => void handleCorreggiUscitaOggi(orario)}
+          />
+        )}
       </main>
 
       {richiestaAssenzaTipo && (
