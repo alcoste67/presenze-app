@@ -103,6 +103,7 @@ import { chiudiTurnoPrecedenteClient } from "@/services/timbrature/chiudiTurnoPr
 import { correggiTimbratura } from "@/services/timbrature/correggiTimbratura";
 import { BLOCCO_GIORNO_PRECEDENTE_TESTI } from "@/constants/bloccoGiornoPrecedente";
 import { BloccoGiornoPrecedente } from "@/components/timbrature/BloccoGiornoPrecedente";
+import { BloccoDurantaGiornata } from "@/components/timbrature/BloccoDurantaGiornata";
 import type { BloccoGiornoPrecedente as BloccoGiornoPrecedenteInfo } from "@/types/bloccoGiornoPrecedente";
 import { CostiCommessaHome } from "@/components/commessa/CostiCommessaHome";
 import { CalendarioLavoriHome } from "@/components/pianificazioni/CalendarioLavoriHome";
@@ -395,6 +396,7 @@ export default function HomePage() {
   const [bloccoGiorno, setBloccoGiorno] = useState<BloccoGiornoPrecedenteInfo | null>(
     null
   );
+  const [bloccoSequenza, setBloccoSequenza] = useState<string | null>(null);
   // Data/ora scelte per chiudere un turno aperto da giorni fa: servono per
   // compilare la wizard lavorazioni (stessi passaggi obbligatori di
   // un'uscita normale) e per datare correttamente km/macchinari.
@@ -1188,6 +1190,20 @@ export default function HomePage() {
         error,
         TIMBRATURE_TESTI.ERRORI.GENERICO
       );
+
+      // Rileva blocchi di sequenza e mostra come popup
+      const stringaErrore = String(error);
+      const esBloccoSequenza =
+        stringaErrore.includes("Hai già timbrato entrata") ||
+        stringaErrore.includes("Nessuna entrata registrata") ||
+        stringaErrore.includes("Hai già timbrato pausa") ||
+        stringaErrore.includes("Non sei in pausa") ||
+        stringaErrore.includes("Sequenza non valida");
+
+      if (esBloccoSequenza) {
+        setBloccoSequenza(messaggioErrore);
+        return;
+      }
 
       if (
         tipo === TIMBRATURE.USCITA ||
@@ -2339,7 +2355,15 @@ export default function HomePage() {
           )}
         </Card>
 
-        {/* ── Card 3: Destinazione lavoro ── */}
+        {/* ── Card 3: Blocco sequenza timbrature ── */}
+        {bloccoSequenza && (
+          <BloccoDurantaGiornata
+            messaggio={bloccoSequenza}
+            onChiudi={() => setBloccoSequenza(null)}
+          />
+        )}
+
+        {/* ── Card 4: Destinazione lavoro ── */}
         {bloccoGiorno ? (
           <BloccoGiornoPrecedente
             blocco={bloccoGiorno}

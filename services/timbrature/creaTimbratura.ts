@@ -14,6 +14,7 @@ import { calcolaStatoDaUltimaTimbratura } from "@/services/timbrature/calcolaSta
 import { loadUltimaTimbratura } from "@/services/timbrature/loadUltimaTimbratura";
 import { validaDestinazioneTimbratura } from "@/services/timbrature/validaDestinazioneTimbratura";
 import { validaSequenzaTimbratura } from "@/services/timbrature/validaSequenzaTimbratura";
+import { verificaSequenzaTimbratura } from "@/services/timbrature/verificaSequenzaTimbratura";
 
 type Params = {
   userId: string;
@@ -28,6 +29,17 @@ export async function creaTimbratura({
   attivitaTipo,
   tipo,
 }: Params): Promise<Timbratura> {
+  // Verifica sequenza completa basata su TUTTE le timbrature di oggi
+  const verificaOggi = await verificaSequenzaTimbratura({
+    authUserId: userId,
+    tipoTimbratura: tipo,
+    supabaseClient: supabase,
+  });
+
+  if (!verificaOggi.valido) {
+    throw new Error(verificaOggi.messaggioUtente);
+  }
+
   const ultimaTimbratura =
     await loadUltimaTimbratura(userId);
 
