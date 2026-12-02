@@ -7,9 +7,10 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params;
     const authUser = await supabase.auth.getUser();
     if (!authUser.data.user) {
       return NextResponse.json({ error: "Non autenticato" }, { status: 401 });
@@ -24,7 +25,7 @@ export async function POST(
     const { data: rapporto } = await supabase
       .from("rapporti_lavoro")
       .select("*, clienti(email)")
-      .eq("id", params.id)
+      .eq("id", id)
       .eq("azienda_id", aziendaId)
       .single();
 
@@ -74,7 +75,7 @@ export async function POST(
         stato: "inviato",
         inviato_il: new Date().toISOString(),
       })
-      .eq("id", params.id)
+      .eq("id", id)
       .select()
       .single();
 
@@ -85,7 +86,7 @@ export async function POST(
     // Log invio
     await supabase.from("email_log").insert({
       azienda_id: aziendaId,
-      rapporto_id: params.id,
+      rapporto_id: id,
       destinatari: destinatari.join(","),
       esito: "success",
       message_id: result.data?.id,

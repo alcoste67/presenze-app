@@ -4,9 +4,10 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params;
     const { firmPath } = await request.json();
     const authUser = await supabase.auth.getUser();
 
@@ -26,7 +27,7 @@ export async function POST(
     const { data: rapporto } = await supabase
       .from("rapporti_lavoro")
       .select("id, stato")
-      .eq("id", params.id)
+      .eq("id", id)
       .eq("azienda_id", aziendaId)
       .single();
 
@@ -52,7 +53,7 @@ export async function POST(
         firmato_il: new Date().toISOString(),
         firma_path: firmPath,
       })
-      .eq("id", params.id)
+      .eq("id", id)
       .select()
       .single();
 
