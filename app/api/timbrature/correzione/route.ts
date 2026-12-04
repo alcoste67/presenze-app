@@ -63,6 +63,16 @@ export async function POST(request: NextRequest) {
   ) {
     return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.ORARIO_OBBLIGATORIO, HTTP_STATUS.BAD_REQUEST);
   }
+
+  // ⚠️ BLOCCO ENTRATE: non consentire correzioni su timbrature di entrata
+  // per motivi di liability aziendale (inizio ufficiale responsabilità)
+  if (body.tipo === TIMBRATURE.ENTRATA) {
+    return jsonErrore(
+      "Correzione timbratura in entrata non consentita per motivi di compliance aziendale",
+      HTTP_STATUS.FORBIDDEN
+    );
+  }
+
   if (body.tipo === TIMBRATURE.ENTRATA && body.cantiereId != null && typeof body.cantiereId !== "string") {
     return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.GENERICO, HTTP_STATUS.BAD_REQUEST);
   }
