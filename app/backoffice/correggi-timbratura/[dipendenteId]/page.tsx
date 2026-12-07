@@ -604,22 +604,22 @@ export default function CorreggiTimbraturaPage() {
             </h2>
             <Card className="p-5">
               <p className="text-xs text-text-muted">{ASSENZE_TESTI.MALATTIA.DESCRIZIONE}</p>
-              <div className="mt-3 flex gap-3">
-                <div className="min-w-0 flex-1">
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
                   <Input
                     label={ASSENZE_TESTI.MALATTIA.ETICHETTA_DATA_INIZIO}
                     type="date"
-                    className="w-full min-w-0"
+                    className="w-full"
                     value={dataInizioMalattia}
                     onChange={(e) => setDataInizioMalattia(e.target.value)}
                     disabled={invioMalattiaInCorso}
                   />
                 </div>
-                <div className="min-w-0 flex-1">
+                <div>
                   <Input
                     label={ASSENZE_TESTI.MALATTIA.ETICHETTA_DATA_FINE}
                     type="date"
-                    className="w-full min-w-0"
+                    className="w-full"
                     value={dataFineMalattia}
                     onChange={(e) => setDataFineMalattia(e.target.value)}
                     disabled={invioMalattiaInCorso}
