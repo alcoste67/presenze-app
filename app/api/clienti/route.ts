@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await supabase
       .from("clienti")
-      .select("*")
+      .select("*, creato_da_profile:creato_da(full_name)")
       .eq("azienda_id", aziendaId)
       .order("ragione_sociale");
 

@@ -12,6 +12,7 @@ interface Cliente {
   note?: string;
   creato_il: string;
   attivo?: boolean;
+  creato_da_profile?: { full_name: string } | null;
 }
 
 export default function AnagraticaClientiPage() {
@@ -134,6 +135,7 @@ export default function AnagraticaClientiPage() {
               <th className="text-left p-3 font-semibold">Ragione Sociale</th>
               <th className="text-left p-3 font-semibold">Email</th>
               <th className="text-left p-3 font-semibold">Telefono</th>
+              <th className="text-left p-3 font-semibold">Creato da</th>
               <th className="text-left p-3 font-semibold">Azioni</th>
             </tr>
           </thead>
@@ -194,6 +196,9 @@ export default function AnagraticaClientiPage() {
                   <td className="p-3 font-medium">{cliente.ragione_sociale}</td>
                   <td className="p-3 text-sm">{cliente.email || "-"}</td>
                   <td className="p-3 text-sm">{cliente.telefono || "-"}</td>
+                  <td className="p-3 text-xs text-gray-600">
+                    {cliente.creato_da_profile?.full_name || "-"}
+                  </td>
                   <td className="p-3 space-x-2">
                     <button
                       onClick={() => handleEdit(cliente)}
