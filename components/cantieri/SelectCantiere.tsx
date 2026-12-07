@@ -4,7 +4,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 
 type Cantiere = {
   id: string;
@@ -54,7 +53,6 @@ export function SelectCantiere({
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   const cantiereSelezionato =
     cantieri.find((cantiere) => cantiere.id === cantiereId) || null;
@@ -64,11 +62,10 @@ export function SelectCantiere({
 
   useEffect(() => {
     const handleMouseDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      const inContainer = containerRef.current?.contains(target);
-      const inDropdown = dropdownRef.current?.contains(target);
-
-      if (!inContainer && !inDropdown) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
         setAperto(false);
       }
     };
@@ -150,19 +147,8 @@ export function SelectCantiere({
         <ChevronIcon />
       </div>
 
-      {aperto && !disabled && createPortal(
-        <div
-          ref={dropdownRef}
-          className="fixed z-50 rounded-md border border-border bg-bg-card shadow-[0_4px_16px_rgb(0_0_0/0.08)] overflow-y-auto"
-          style={{
-            top: inputRef.current ? `${inputRef.current.getBoundingClientRect().bottom + 4}px` : "0",
-            left: inputRef.current ? `${inputRef.current.getBoundingClientRect().left}px` : "0",
-            width: inputRef.current ? `${inputRef.current.getBoundingClientRect().width}px` : "0",
-            maxHeight: "calc(100vh - 200px)",
-            overscrollBehavior: "contain",
-            paddingBottom: "5rem",
-          }}
-        >
+      {aperto && !disabled && (
+        <div className="absolute z-30 mt-1 max-h-screen w-full overflow-y-auto rounded-md border border-border bg-bg-card shadow-[0_4px_16px_rgb(0_0_0/0.08)]" style={{overscrollBehavior: "contain", paddingBottom: "5rem"}}>
           {onNuovoCantiere && (
             <button
               type="button"
@@ -200,8 +186,7 @@ export function SelectCantiere({
               Nessun cantiere trovato
             </div>
           )}
-        </div>,
-        document.body
+        </div>
       )}
     </div>
   );
