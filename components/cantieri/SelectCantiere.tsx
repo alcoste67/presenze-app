@@ -148,7 +148,7 @@ export function SelectCantiere({
       </div>
 
       {aperto && !disabled && (
-        <div className="absolute z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-md border border-border bg-bg-card shadow-[0_4px_16px_rgb(0_0_0/0.08)]" style={{overscrollBehavior: "contain"}}>
+        <div className="absolute z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-md border border-border bg-bg-card shadow-[0_4px_16px_rgb(0_0_0/0.08)]" style={{overscrollBehavior: "contain", paddingBottom: "5rem"}}>
           {onNuovoCantiere && (
             <button
               type="button"
