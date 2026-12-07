@@ -604,7 +604,7 @@ export default function CorreggiTimbraturaPage() {
             </h2>
             <Card className="p-5">
               <p className="text-xs text-text-muted">{ASSENZE_TESTI.MALATTIA.DESCRIZIONE}</p>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex">
                 <div className="flex-1 min-w-0">
                   <Input
                     label={ASSENZE_TESTI.MALATTIA.ETICHETTA_DATA_INIZIO}
