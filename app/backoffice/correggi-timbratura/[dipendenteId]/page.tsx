@@ -605,20 +605,26 @@ export default function CorreggiTimbraturaPage() {
             <Card className="p-5">
               <p className="text-xs text-text-muted">{ASSENZE_TESTI.MALATTIA.DESCRIZIONE}</p>
               <div className="mt-3 flex gap-2">
-                <Input
-                  label={ASSENZE_TESTI.MALATTIA.ETICHETTA_DATA_INIZIO}
-                  type="date"
-                  value={dataInizioMalattia}
-                  onChange={(e) => setDataInizioMalattia(e.target.value)}
-                  disabled={invioMalattiaInCorso}
-                />
-                <Input
-                  label={ASSENZE_TESTI.MALATTIA.ETICHETTA_DATA_FINE}
-                  type="date"
-                  value={dataFineMalattia}
-                  onChange={(e) => setDataFineMalattia(e.target.value)}
-                  disabled={invioMalattiaInCorso}
-                />
+                <div className="flex-1 min-w-0">
+                  <Input
+                    label={ASSENZE_TESTI.MALATTIA.ETICHETTA_DATA_INIZIO}
+                    type="date"
+                    className="w-full"
+                    value={dataInizioMalattia}
+                    onChange={(e) => setDataInizioMalattia(e.target.value)}
+                    disabled={invioMalattiaInCorso}
+                  />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <Input
+                    label={ASSENZE_TESTI.MALATTIA.ETICHETTA_DATA_FINE}
+                    type="date"
+                    className="w-full"
+                    value={dataFineMalattia}
+                    onChange={(e) => setDataFineMalattia(e.target.value)}
+                    disabled={invioMalattiaInCorso}
+                  />
+                </div>
               </div>
               <label className="mt-3 flex flex-col gap-1">
                 <span className="text-sm font-medium text-text-primary">
