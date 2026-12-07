@@ -4,7 +4,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 
 type Cantiere = {
   id: string;
@@ -60,18 +59,6 @@ export function SelectCantiere({
 
   const [query, setQuery] = useState("");
   const [aperto, setAperto] = useState(false);
-  const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0, width: 0 });
-
-  useEffect(() => {
-    if (aperto && inputRef.current) {
-      const rect = inputRef.current.getBoundingClientRect();
-      setDropdownPos({
-        top: rect.bottom + 4,
-        left: rect.left,
-        width: rect.width,
-      });
-    }
-  }, [aperto]);
 
   useEffect(() => {
     const handleMouseDown = (event: MouseEvent) => {
@@ -160,16 +147,8 @@ export function SelectCantiere({
         <ChevronIcon />
       </div>
 
-      {aperto && !disabled && createPortal(
-        <div
-          className="fixed z-50 max-h-80 overflow-y-auto rounded-md border border-border bg-bg-card shadow-[0_4px_16px_rgb(0_0_0/0.08)]"
-          style={{
-            top: `${dropdownPos.top}px`,
-            left: `${dropdownPos.left}px`,
-            width: `${dropdownPos.width}px`,
-            overscrollBehavior: "contain",
-          }}
-        >
+      {aperto && !disabled && (
+        <div className="absolute z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-md border border-border bg-bg-card shadow-[0_4px_16px_rgb(0_0_0/0.08)]" style={{overscrollBehavior: "contain"}}>
           {onNuovoCantiere && (
             <button
               type="button"
@@ -207,8 +186,7 @@ export function SelectCantiere({
               Nessun cantiere trovato
             </div>
           )}
-        </div>,
-        document.body
+        </div>
       )}
     </div>
   );
