@@ -329,7 +329,7 @@ export default function CorreggiTimbraturaPage() {
     <div className="min-h-dvh bg-bg-base">
       <AppHeader />
 
-      <main className="mx-auto max-w-[560px] px-5 py-6 overflow-y-auto">
+      <main className="mx-auto max-w-[560px] px-5 py-6">
         <nav aria-label="breadcrumb" className="mb-5 flex items-center gap-1.5 text-sm text-text-muted">
           <Link href={APP_ROUTES.HOME} className="hover:text-text-primary transition-colors duration-150">
             <Home className="h-4 w-4" />
@@ -453,7 +453,7 @@ export default function CorreggiTimbraturaPage() {
                 )}
 
                 {giornateVuote.map((data) => (
-                  <Card key={data} className="p-0 overflow-hidden">
+                  <Card key={data} className="p-0">
                     <button
                       type="button"
                       onClick={() => apriRigaGiornoVuoto(data)}

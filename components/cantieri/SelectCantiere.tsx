@@ -59,18 +59,6 @@ export function SelectCantiere({
 
   const [query, setQuery] = useState("");
   const [aperto, setAperto] = useState(false);
-  const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0, width: 0 });
-
-  useEffect(() => {
-    if (aperto && inputRef.current) {
-      const rect = inputRef.current.getBoundingClientRect();
-      setDropdownPos({
-        top: rect.bottom + 4,
-        left: rect.left,
-        width: rect.width,
-      });
-    }
-  }, [aperto]);
 
   useEffect(() => {
     const handleMouseDown = (event: MouseEvent) => {
@@ -160,14 +148,7 @@ export function SelectCantiere({
       </div>
 
       {aperto && !disabled && (
-        <div className="fixed z-50 overflow-y-auto rounded-md border border-border bg-bg-card shadow-[0_4px_16px_rgb(0_0_0/0.08)]" style={{
-          top: `${dropdownPos.top}px`,
-          left: `${dropdownPos.left}px`,
-          width: `${dropdownPos.width}px`,
-          maxHeight: "calc(100vh - 200px)",
-          overscrollBehavior: "contain",
-          paddingBottom: "5rem",
-        }}>
+        <div className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-md border border-border bg-bg-card shadow-[0_4px_16px_rgb(0_0_0/0.08)]">
           {onNuovoCantiere && (
             <button
               type="button"
