@@ -1,8 +1,12 @@
 name: Supabase keep-alive
 
-# Evita che i progetti Supabase (piano Free) vadano in pausa dopo 7 giorni di
-# inattività: ogni giorno fa una piccola richiesta REST a DEV e PROD, che conta
-# come attività e azzera il timer di inattività.
+# Monitor giornaliero dei progetti Supabase con una piccola query REST.
+# NON garantisce che un progetto Free resti attivo: a dicembre 2026 DEV è
+# andato in pausa nonostante i ping riusciti. Quindi:
+#   - PROD non risponde → job fallito (mail di GitHub + mail Resend)
+#   - DEV non risponde  → solo warning: DEV può stare in pausa, si riattiva
+#                         dalla dashboard quando serve
+# I due ping sono indipendenti: un DEV in pausa non nasconde lo stato di PROD.
 #
 # Richiede due secret nel repo (Settings → Secrets and variables → Actions):
 #   - SUPABASE_DEV_ANON_KEY   (Supabase DEV  → Project Settings → API → anon public)
@@ -20,34 +24,42 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase DEV
-        env:
-          REF: mkfedjazibcmstkjxkfm
-          KEY: ${{ secrets.SUPABASE_DEV_ANON_KEY }}
-        run: |
-          if [ -z "$KEY" ]; then echo "::error::Secret SUPABASE_DEV_ANON_KEY mancante"; exit 1; fi
-          code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-            "https://$REF.supabase.co/rest/v1/cantieri?select=id&limit=1")
-          echo "DEV → HTTP $code"
-          # 200/206 = query eseguita sul DB (anche se RLS filtra 0 righe) → attività ok.
-          case "$code" in 200|206) exit 0 ;; *) echo "::error::Risposta inattesa ($code): DB non pingato"; exit 1 ;; esac
-
       - name: Ping Supabase PROD
         env:
           REF: skdtczhvxvawwjanciss
           KEY: ${{ secrets.SUPABASE_PROD_ANON_KEY }}
         run: |
           if [ -z "$KEY" ]; then echo "::error::Secret SUPABASE_PROD_ANON_KEY mancante"; exit 1; fi
-          code=$(curl -s -o /dev/null -w "%{http_code}" \
+          # --retry evita falsi allarmi per un singolo errore di rete transitorio.
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 --retry 2 --retry-delay 10 \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-            "https://$REF.supabase.co/rest/v1/cantieri?select=id&limit=1")
+            "https://$REF.supabase.co/rest/v1/cantieri?select=id&limit=1") || true
           echo "PROD → HTTP $code"
-          case "$code" in 200|206) exit 0 ;; *) echo "::error::Risposta inattesa ($code): DB non pingato"; exit 1 ;; esac
+          # 200/206 = query eseguita sul DB (anche se RLS filtra 0 righe).
+          # 000 = host non risolto / irraggiungibile: è ciò che succede con un progetto in pausa.
+          case "$code" in
+            200|206) exit 0 ;;
+            *) echo "::error::PROD non risponde (HTTP $code): verificare subito la dashboard Supabase"; exit 1 ;;
+          esac
 
-      # Inviata SOLO se uno dei ping sopra è fallito (chiave errata, progetto
-      # già in pausa, rete). Oltre alla mail automatica che GitHub manda al
-      # proprietario del repo.
+      - name: Ping Supabase DEV
+        if: ${{ always() }}
+        env:
+          REF: mkfedjazibcmstkjxkfm
+          KEY: ${{ secrets.SUPABASE_DEV_ANON_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::warning::Secret SUPABASE_DEV_ANON_KEY mancante"; exit 0; fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            "https://$REF.supabase.co/rest/v1/cantieri?select=id&limit=1") || true
+          echo "DEV → HTTP $code"
+          case "$code" in
+            200|206) ;;
+            *) echo "::warning::DEV non risponde (HTTP $code): probabilmente in pausa, riattivarlo dalla dashboard prima di testare migration" ;;
+          esac
+
+      # Inviata SOLO se PROD è fallito (chiave errata, progetto in pausa, rete).
+      # Oltre alla mail automatica che GitHub manda al proprietario del repo.
       - name: Notifica email in caso di errore
         if: ${{ failure() }}
         env:
@@ -61,7 +73,7 @@ jobs:
             -d "{
               \"from\": \"Cantivo <notifiche@cantivo.it>\",
               \"to\": [\"alcoste67@gmail.com\"],
-              \"subject\": \"⚠️ Keep-alive Supabase FALLITO\",
-              \"html\": \"<p>Il keep-alive giornaliero di Supabase è fallito: un progetto (DEV o PROD) potrebbe non essere stato pingato ed essere a rischio pausa.</p><p><a href=\\\"$RUN_URL\\\">Apri il log del run</a> per vedere quale ha risposto male.</p>\"
+              \"subject\": \"⚠️ Supabase PROD non risponde\",
+              \"html\": \"<p>Il controllo giornaliero di Supabase PROD è fallito: il progetto potrebbe essere in pausa e l'app non funzionare.</p><p><a href=\\\"$RUN_URL\\\">Apri il log del run</a> e verifica la dashboard Supabase.</p>\"
             }"
           echo "Notifica email inviata."
