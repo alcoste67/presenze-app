@@ -71,6 +71,22 @@
   h3 {
     font-family: var(--font-montserrat), system-ui, sans-serif;
   }
+
+  /* iOS Safari dà ai campi data/ora una larghezza minima nativa che ignora
+     w-full/min-w-0: affiancati in due colonne escono dalla card. Senza
+     l'aspetto nativo si restringono come gli altri input; il picker al tocco
+     resta quello di sistema. */
+  input[type="date"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
 }
 
 /* Fuori da @layer apposta: deve vincere sempre su Tailwind (text-sm ecc.),
