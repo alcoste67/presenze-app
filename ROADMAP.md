@@ -310,3 +310,35 @@ la lista dei cantieri più vicini.
   della PWA con fallback immediato alla lista normale se negato/timeout;
   precisione GPS variabile in cantiere; il timbro deve restare veloce
   (timeout breve sul fix GPS, mai bloccare il flusso).
+
+---
+
+## Promemoria aperti (aggiornato 2026-12-09)
+Cose rimandate ma decise: riprenderle prima di nuovi task.
+
+1. **Testo della dichiarazione di entrata** — in validazione dal consulente del lavoro.
+   Quando arriva: nuovo testo in `constants/correzioniTimbrature.ts`
+   (`DICHIARAZIONE_ENTRATA`) con `VERSIONE: "v2"`, mai modificare la `v1`
+   (ogni timbratura conserva la versione e il testo accettati).
+2. **Supabase PROD sul piano Pro** — da valutare. Sul Free: pausa dopo 7 giorni
+   senza attività (il ping del keep-alive non è bastato su DEV). Durante le
+   chiusure aziendali aprire l'app su PROD almeno una volta a settimana.
+   I backup invece sono coperti dal workflow notturno (database + Storage,
+   cifrati, copiati su iCloud dal Mac).
+3. **Eliminazione azienda da superadmin** — provarla su un'azienda di prova:
+   fino alla migration `20261209000001` un trigger annullava in silenzio le
+   cancellazioni delle timbrature e l'eliminazione si fermava a metà.
+4. **Promemoria di uscita geolocalizzato** — approvato, mai implementato:
+   invito a timbrare quando ci si allontana più di 250 m dalla posizione
+   dell'ultima ora, prima delle 16:30. Solo sul telefono: posizione mai
+   salvata né inviata al server (vedi vincoli del TASK 7).
+5. **Azioni GitHub su Node 20** — `actions/checkout@v4`,
+   `actions/upload-artifact@v4`, `supabase/setup-cli@v1` nei workflow girano
+   forzate su Node 24: aggiornarle a versioni nuove (verificando che esistano)
+   quando GitHub smetterà di eseguirle.
+6. **DEV disallineato da PROD** — fermo da mesi: le migration oggi si provano
+   su PROD dentro `BEGIN … ROLLBACK`. Riallinearlo (es. ripristinando un backup)
+   se si vuole tornare al flusso DEV → PROD del CLAUDE.md.
+7. (bassa priorità) **Foto nuove dei rapporti nello Storage** invece che nel
+   database: non urgente, le foto compresse pesano ~60 KB (le 9 foto pesanti
+   di luglio sono in rapporti firmati/inviati e restano dove sono).
