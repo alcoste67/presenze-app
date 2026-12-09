@@ -1,0 +1,96 @@
+name: Backup database PROD
+
+# Backup giornaliero del database Supabase PROD (il piano Free non ha
+# backup automatici). Esporta ruoli, struttura e dati con la Supabase CLI,
+# verifica che il contenuto sia completo, cifra con AES-256 e conserva il
+# file per 30 giorni come artifact privato del repo (mai nel codice: dati
+# personali dei dipendenti).
+# NON include i file dello Storage (foto, PDF firmati): solo i loro riferimenti.
+#
+# Lo `schedule` di GitHub su questo account parte con ore di ritardo:
+# per un backup giornaliero va bene. Lancio manuale: tab Actions → Run workflow.
+#
+# Secret richiesti (Settings → Secrets and variables → Actions):
+#   - SUPABASE_PROD_DB_URL  Supabase PROD → Connect → "Session pooler" (URI con password).
+#                           La connessione diretta non funziona da GitHub (solo IPv6).
+#   - BACKUP_PASSPHRASE     frase lunga e casuale, salvata anche nel gestore di password:
+#                           senza di lei i backup NON si possono decifrare.
+#
+# RIPRISTINO
+#   1. Actions → run del backup → Artifacts → scarica e decomprimi lo zip.
+#   2. gpg -d cantivo-prod-AAAA-MM-GG_HHMM.tar.gz.gpg | tar -xzf -
+#      (chiede la passphrase; escono roles.sql, schema.sql, data.sql)
+#   3. Su un progetto Supabase nuovo (o DEV), con la sua stringa "Session pooler":
+#      psql --single-transaction --variable ON_ERROR_STOP=1 \
+#        --file roles.sql --file schema.sql \
+#        --command 'SET session_replication_role = replica' \
+#        --file data.sql --dbname "<stringa di connessione>"
+#   4. I file dello Storage vanno ripristinati a parte.
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-db-prod
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_PROD_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Controlla i secret
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Secret SUPABASE_PROD_DB_URL mancante"; exit 1; fi
+          if [ -z "$BACKUP_PASSPHRASE" ]; then echo "::error::Secret BACKUP_PASSPHRASE mancante"; exit 1; fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then echo "::error::BACKUP_PASSPHRASE troppo corta (minimo 20 caratteri)"; exit 1; fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Esporta ruoli, struttura e dati
+        run: |
+          mkdir -p backup
+          supabase db dump --remote="$SUPABASE_DB_URL" --role-only -f backup/roles.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" --data-only --use-copy \
+            -x storage.buckets_vectors -x storage.vector_indexes \
+            -f backup/data.sql
+
+      - name: Verifica che il backup sia completo
+        run: bash .github/scripts/verifica-backup.sh backup
+
+      - name: Comprimi e cifra
+        id: cifra
+        run: |
+          nome="cantivo-prod-$(date -u +%Y-%m-%d_%H%M)"
+          tar -czf - -C backup roles.sql schema.sql data.sql \
+            | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+                --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") -o "$nome.tar.gz.gpg"
+          rm -rf backup
+          # Il file deve decifrarsi con la stessa passphrase e contenere i 3 dump.
+          contenuto=$(gpg --batch --quiet --pinentry-mode loopback \
+                        --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") -d "$nome.tar.gz.gpg" \
+                      | tar -tzf - | sort | tr '\n' ' ')
+          if [ "$contenuto" != "data.sql roles.sql schema.sql " ]; then
+            echo "::error::Archivio cifrato non valido: $contenuto"; exit 1
+          fi
+          echo "Backup cifrato: $nome.tar.gz.gpg ($(du -h "$nome.tar.gz.gpg" | cut -f1))"
+          echo "nome=$nome" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.cifra.outputs.nome }}
+          path: ${{ steps.cifra.outputs.nome }}.tar.gz.gpg
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
