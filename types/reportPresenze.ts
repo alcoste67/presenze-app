@@ -21,6 +21,10 @@ export type PresenzeReportRiga = {
   cantiere: string;
   attivita: string;
   attivitaTipo: TipoAttivita | null;
+  // Entrata dichiarata dal dipendente non ancora verificata dall'admin.
+  dichiarataDaVerificare: boolean;
+  // Orario modificato almeno una volta dall'admin (vedi timbrature_modifiche).
+  modificata: boolean;
 };
 
 export type PresenzeReportRisposta = {

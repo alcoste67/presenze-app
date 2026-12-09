@@ -348,7 +348,7 @@ function creaRigaReport({
     DipendenteReportRow
   >;
   cantieriById: Map<string, CantiereReportRow>;
-}): PresenzeReportRiga {
+}): Omit<PresenzeReportRiga, "dichiarataDaVerificare" | "modificata"> {
   const tipo = getTipoTimbratura(
     timbratura.tipo
   );
@@ -405,6 +405,46 @@ function creaRigaReport({
     attivita,
     attivitaTipo,
   };
+}
+
+// A blocchi: con fino a MAX_RIGHE id un unico filtro "in" renderebbe la
+// richiesta a PostgREST troppo lunga.
+const DIMENSIONE_BLOCCO_ID = 150;
+
+async function loadStatoModifiche(
+  timbraturaIds: string[],
+  aziendaId: string
+): Promise<{ daVerificare: Set<string>; modificate: Set<string> }> {
+  const daVerificare = new Set<string>();
+  const modificate = new Set<string>();
+
+  for (let i = 0; i < timbraturaIds.length; i += DIMENSIONE_BLOCCO_ID) {
+    const blocco = timbraturaIds.slice(i, i + DIMENSIONE_BLOCCO_ID);
+    const [{ data: dichiarate, error: erroreDichiarate }, { data: modifiche, error: erroreModifiche }] =
+      await Promise.all([
+        supabaseAdmin
+          .from("timbrature_autocorrezioni")
+          .select("timbratura_id")
+          .eq("azienda_id", aziendaId)
+          .eq("tipo", "ENTRATA")
+          .not("dichiarazione_testo", "is", null)
+          .is("verificata_il", null)
+          .in("timbratura_id", blocco),
+        supabaseAdmin
+          .from("timbrature_modifiche")
+          .select("timbratura_id")
+          .eq("azienda_id", aziendaId)
+          .in("timbratura_id", blocco),
+      ]);
+
+    if (erroreDichiarate) throw erroreDichiarate;
+    if (erroreModifiche) throw erroreModifiche;
+
+    (dichiarate || []).forEach((riga) => daVerificare.add(riga.timbratura_id));
+    (modifiche || []).forEach((riga) => modificate.add(riga.timbratura_id));
+  }
+
+  return { daVerificare, modificate };
 }
 
 export async function loadPresenzeReport(
@@ -501,22 +541,30 @@ export async function loadPresenzeReport(
   const [
     dipendentiByAuthUserId,
     cantieriById,
+    statoModifiche,
   ] = await Promise.all([
     loadDipendentiByAuthUserIds(
       authUserIds,
       aziendaId
     ),
     loadCantieriByIds(cantiereIds, aziendaId),
+    loadStatoModifiche(
+      timbratureLimitate.map((timbratura) => timbratura.id),
+      aziendaId
+    ),
   ]);
 
   return {
     righe: timbratureLimitate.map(
-      (timbratura) =>
-        creaRigaReport({
+      (timbratura) => ({
+        ...creaRigaReport({
           timbratura,
           dipendentiByAuthUserId,
           cantieriById,
-        })
+        }),
+        dichiarataDaVerificare: statoModifiche.daVerificare.has(timbratura.id),
+        modificata: statoModifiche.modificate.has(timbratura.id),
+      })
     ),
     limiteRighe:
       REPORT_PRESENZE_LIMITI.MAX_RIGHE,

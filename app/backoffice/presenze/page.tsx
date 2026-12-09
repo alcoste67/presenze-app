@@ -13,6 +13,8 @@ import {
   REPORT_PRESENZE_TESTI,
 } from "@/constants/reportPresenze";
 import { APP_ROUTES } from "@/constants/routes";
+import { MODIFICHE_TIMBRATURE_TESTI } from "@/constants/modificheTimbrature";
+import { dataRomaDi, dataRomaOggi } from "@/lib/timezoneRoma";
 
 import { loadCantieriBackoffice } from "@/services/cantieri/loadCantieriBackoffice";
 import { loadDipendenti } from "@/services/dipendenti/loadDipendenti";
@@ -28,6 +30,12 @@ import type {
 } from "@/types/reportPresenze";
 
 import { AppHeader } from "@/components/ui/AppHeader";
+import { Badge } from "@/components/ui/Badge";
+import {
+  ModificaOrarioDialog,
+  type TimbraturaDaModificare,
+} from "@/components/timbrature/ModificaOrarioDialog";
+import { EntrateDichiarateDaVerificare } from "@/components/timbrature/EntrateDichiarateDaVerificare";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -139,6 +147,14 @@ function validaFiltri(filtri: PresenzeReportFiltri) {
   return null;
 }
 
+// Stessa regola del database: modificabili solo mese corrente e precedente.
+function inizioPeriodoModificabile(): string {
+  const [anno, mese] = dataRomaOggi().split("-").map(Number);
+  const annoPrecedente = mese === 1 ? anno - 1 : anno;
+  const mesePrecedente = mese === 1 ? 12 : mese - 1;
+  return `${annoPrecedente}-${String(mesePrecedente).padStart(2, "0")}-01`;
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function BackofficePresenzePage() {
@@ -156,6 +172,9 @@ export default function BackofficePresenzePage() {
   const [loadingOpzioni, setLoadingOpzioni] = useState(true);
   const [loadingReport, setLoadingReport] = useState(false);
   const [loadingPdf, setLoadingPdf] = useState(false);
+  const [timbraturaDaModificare, setTimbraturaDaModificare] = useState<TimbraturaDaModificare | null>(null);
+  const [versioneDichiarate, setVersioneDichiarate] = useState(0);
+  const inizioPeriodo = inizioPeriodoModificabile();
 
   useEffect(() => {
     let attivo = true;
@@ -194,6 +213,23 @@ export default function BackofficePresenzePage() {
     } finally {
       setLoadingReport(false);
     }
+  };
+
+  // Dopo una conferma o modifica: ricarica il report già mostrato, senza
+  // cambiare i filtri scelti.
+  const ricaricaReport = async () => {
+    if (!report) return;
+    try {
+      setReport(await fetchPresenzeReport(filtri));
+    } catch (error: unknown) {
+      toast.error(getMessaggioErrore(error, REPORT_PRESENZE_TESTI.ERRORI.GENERICO));
+    }
+  };
+
+  const handleOrarioModificato = () => {
+    setTimbraturaDaModificare(null);
+    setVersioneDichiarate((v) => v + 1);
+    void ricaricaReport();
   };
 
   const handleCsv = () => {
@@ -250,6 +286,19 @@ export default function BackofficePresenzePage() {
           <h1 className="font-heading text-2xl font-medium text-text-primary">{REPORT_PRESENZE_TESTI.TITOLO}</h1>
           <p className="mt-1 text-sm text-text-muted">{REPORT_PRESENZE_TESTI.SOTTOTITOLO}</p>
         </div>
+
+        <EntrateDichiarateDaVerificare
+          versione={versioneDichiarate}
+          onVerificata={() => void ricaricaReport()}
+          onModifica={(entrata) =>
+            setTimbraturaDaModificare({
+              id: entrata.timbraturaId,
+              createdAt: entrata.orarioAttuale,
+              dipendente: entrata.dipendente,
+              tipoLabel: "Entrata",
+            })
+          }
+        />
 
         {/* Filtri */}
         <Card className="mt-6 p-5 print:hidden">
@@ -381,6 +430,9 @@ export default function BackofficePresenzePage() {
                         {colonna}
                       </th>
                     ))}
+                    <th className="whitespace-nowrap px-3 py-2.5 text-left text-xs font-medium text-text-muted print:hidden">
+                      {MODIFICHE_TIMBRATURE_TESTI.TABELLA.AZIONI}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -390,10 +442,42 @@ export default function BackofficePresenzePage() {
                       <td className="whitespace-nowrap px-3 py-2.5 text-text-muted">{riga.ora}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-text-primary">{riga.dipendente}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-text-muted">{riga.email}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-text-muted">{riga.tipoLabel}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-text-muted">
+                        <span className="inline-flex items-center gap-1.5">
+                          {riga.tipoLabel}
+                          {riga.dichiarataDaVerificare && (
+                            <Badge variant="warning" size="sm">{MODIFICHE_TIMBRATURE_TESTI.TABELLA.BADGE_DICHIARATA}</Badge>
+                          )}
+                          {riga.modificata && (
+                            <Badge variant="info" size="sm">{MODIFICHE_TIMBRATURE_TESTI.TABELLA.BADGE_MODIFICATA}</Badge>
+                          )}
+                        </span>
+                      </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-text-muted">{riga.destinazione}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-text-muted">{riga.cantiere}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-text-muted">{riga.attivita}</td>
+                      <td className="whitespace-nowrap px-3 py-1.5 print:hidden">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={dataRomaDi(riga.created_at) < inizioPeriodo}
+                          title={
+                            dataRomaDi(riga.created_at) < inizioPeriodo
+                              ? MODIFICHE_TIMBRATURE_TESTI.TABELLA.FUORI_PERIODO_TITLE
+                              : undefined
+                          }
+                          onClick={() =>
+                            setTimbraturaDaModificare({
+                              id: riga.id,
+                              createdAt: riga.created_at,
+                              dipendente: riga.dipendente,
+                              tipoLabel: riga.tipoLabel,
+                            })
+                          }
+                        >
+                          {MODIFICHE_TIMBRATURE_TESTI.TABELLA.MODIFICA}
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -402,6 +486,14 @@ export default function BackofficePresenzePage() {
           )}
         </Card>
       </main>
+
+      {timbraturaDaModificare && (
+        <ModificaOrarioDialog
+          timbratura={timbraturaDaModificare}
+          onChiudi={() => setTimbraturaDaModificare(null)}
+          onSalvata={handleOrarioModificato}
+        />
+      )}
     </div>
   );
 }

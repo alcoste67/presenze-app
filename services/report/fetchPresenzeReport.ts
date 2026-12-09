@@ -62,7 +62,9 @@ function isPresenzeReportRiga(
     typeof value.destinazione === "string" &&
     typeof value.cantiere === "string" &&
     typeof value.attivita === "string" &&
-    isAttivitaTipo(value.attivitaTipo)
+    isAttivitaTipo(value.attivitaTipo) &&
+    typeof value.dichiarataDaVerificare === "boolean" &&
+    typeof value.modificata === "boolean"
   );
 }
 

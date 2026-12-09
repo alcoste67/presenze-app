@@ -3,6 +3,7 @@ import { Resend } from "resend";
 
 import { HTTP_STATUS } from "@/constants/api";
 import { CORREZIONI_TIMBRATURE, CORREZIONI_TIMBRATURE_TESTI } from "@/constants/correzioniTimbrature";
+import { MODIFICHE_TIMBRATURE } from "@/constants/modificheTimbrature";
 import { LAVORAZIONI_LIMITI, LAVORAZIONI_TESTI } from "@/constants/lavorazioni";
 import { TIMBRATURE } from "@/constants/stati";
 import { estraiBearerToken } from "@/lib/auth";
@@ -17,6 +18,12 @@ export const runtime = "nodejs";
 
 const MITTENTE = "Cantivo <notifiche@cantivo.it>";
 const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+function baseUrl(request: NextRequest): string {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
+  const host = request.headers.get("host");
+  return host ? `https://${host}` : "https://cantivo.it";
+}
 
 function jsonErrore(errore: string, status: number) {
   return Response.json({ errore }, { status, headers: NO_STORE });
@@ -303,7 +310,8 @@ export async function POST(request: NextRequest) {
                 "Testo accettato dal dipendente:",
                 dichiarazione.TESTO.replace("{ORARIO}", orario),
                 "",
-                "La giornata prosegue con l'orario dichiarato. Puoi verificarlo e modificarlo in seguito.",
+                "La giornata prosegue con l'orario dichiarato. Puoi confermarlo o modificarlo qui:",
+                `${baseUrl(request)}${MODIFICHE_TIMBRATURE.PERCORSO_PRESENZE}`,
               ]
             : [
                 `${nomeDipendente} ha corretto l'uscita mancante, confermandola con il codice ricevuto via email.`,

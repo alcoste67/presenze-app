@@ -63,6 +63,12 @@ export const API_ROUTES = {
     "/api/timbrature/correzione-uscita/richiedi",
   TIMBRATURE_CORREZIONE_USCITA_CONFERMA:
     "/api/timbrature/correzione-uscita/conferma",
+  TIMBRATURE_DICHIARATE:
+    "/api/timbrature/dichiarate",
+  TIMBRATURE_DICHIARATE_VERIFICA:
+    "/api/timbrature/dichiarate/verifica",
+  TIMBRATURE_MODIFICA_ORARIO:
+    "/api/timbrature/modifica-orario",
   TIMBRATURE_NOTIFICA_ADMIN:
     "/api/timbrature/notifica-admin",
   PIANIFICAZIONI:
