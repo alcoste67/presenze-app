@@ -4,6 +4,13 @@ export const CORREZIONI_TIMBRATURE = {
   // In minuti dalla mezzanotte (ora Italia): 12:45 e 13:45
   SOGLIA_MINUTI_PAUSA: 12 * 60 + 45,
   SOGLIA_MINUTI_RIENTRO: 13 * 60 + 45,
+  CODICE_USCITA_VALIDITA_MINUTI: 10,
+  // Tempo per completare la procedura di uscita (lavorazioni, foto, km)
+  // dopo aver confermato il codice.
+  CODICE_USCITA_CONFERMA_VALIDA_MINUTI: 30,
+  CODICE_USCITA_MAX_TENTATIVI: 5,
+  CODICE_USCITA_MAX_RICHIESTE: 3,
+  CODICE_USCITA_FINESTRA_RICHIESTE_MINUTI: 10,
 } as const;
 
 export const CORREZIONI_TIMBRATURE_TESTI = {
@@ -19,14 +26,42 @@ export const CORREZIONI_TIMBRATURE_TESTI = {
   },
   BANNER: {
     ENTRATA_TITOLO: "Non risulta ancora un'entrata oggi",
-    ENTRATA_DESCRIZIONE: "Se te la sei dimenticata, indica l'orario reale.",
+    ENTRATA_DESCRIZIONE:
+      "Se sei appena arrivato, timbra l'entrata dal pulsante in alto. Se sei arrivato prima e non hai timbrato, dichiara l'orario di arrivo.",
+    ENTRATA_ETICHETTA_ORARIO: "Orario di arrivo",
+    ENTRATA_CONTINUA: "Dichiara orario",
+    ENTRATA_CONFERMA_DICHIARAZIONE: "Confermo la dichiarazione",
+    ENTRATA_INVIA: "Invia dichiarazione",
     USCITA_TITOLO: "Non risulta ancora un'uscita oggi",
-    USCITA_DESCRIZIONE: "Se te la sei dimenticata, indica l'orario reale.",
+    USCITA_DESCRIZIONE:
+      "Se te la sei dimenticata, indica l'orario reale: ti invieremo un codice via email per confermare.",
     ETICHETTA_ORARIO: "Orario effettivo",
     CONFERMA: "Registra",
+    CODICE_INVIATO: "Ti abbiamo inviato un codice a",
+    CODICE_ETICHETTA: "Codice di 6 cifre",
+    CODICE_CONFERMA: "Conferma codice",
+    CODICE_REINVIA: "Invia un nuovo codice",
+    ANNULLA: "Annulla",
+  },
+  // Testo legale della dichiarazione: ogni modifica va fatta con una nuova
+  // VERSIONE, perché la versione accettata viene salvata con la timbratura.
+  DICHIARAZIONE_ENTRATA: {
+    VERSIONE: "v1",
+    TESTO:
+      "Dichiaro di essere arrivato sul luogo di lavoro alle ore {ORARIO} di oggi e di aver dimenticato di registrare l'entrata. Dichiaro inoltre che dal mio arrivo fino a questo momento non mi è accaduto alcun incidente, infortunio o altro evento rilevante per la sicurezza sul lavoro. Sono consapevole che questa dichiarazione viene conservata e che l'azienda può verificare e modificare l'orario indicato.",
   },
   ERRORI: {
     GENERICO: "Correzione non riuscita",
+    DICHIARAZIONE_MANCANTE: "Per correggere l'entrata devi confermare la dichiarazione",
+    CANTIERE_O_ATTIVITA: "Seleziona prima il cantiere o l'attività",
+    CODICE_NON_CONFERMATO: "Conferma prima il codice ricevuto via email",
+    CODICE_FORMATO: "Il codice è composto da 6 cifre",
+    CODICE_ERRATO: "Codice errato",
+    CODICE_SCADUTO: "Codice scaduto: richiedine uno nuovo",
+    CODICE_ASSENTE: "Nessun codice attivo: richiedine uno nuovo",
+    CODICE_TROPPI_TENTATIVI: "Troppi tentativi: richiedi un nuovo codice",
+    CODICE_TROPPE_RICHIESTE: "Hai richiesto troppi codici: riprova tra qualche minuto",
+    CODICE_INVIO: "Invio del codice non riuscito: riprova",
     FUORI_FINESTRA: "Correzione non disponibile in questo momento",
     ORARIO_OBBLIGATORIO: "Inserisci l'orario",
     ORARIO_FUTURO: "L'orario indicato non può essere nel futuro",
@@ -37,5 +72,6 @@ export const CORREZIONI_TIMBRATURE_TESTI = {
   },
   MESSAGGI: {
     REGISTRATA: "Timbratura registrata",
+    CODICE_CONFERMATO: "Codice confermato",
   },
 } as const;

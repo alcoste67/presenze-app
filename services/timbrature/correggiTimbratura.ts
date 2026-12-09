@@ -11,6 +11,8 @@ type Params = {
   cantiereId?: string | null;
   attivitaTipo?: TipoAttivita | null;
   lavorazioni?: TimbraturaLavorazioneInput[];
+  // Solo per ENTRATA: versione della dichiarazione accettata dal dipendente.
+  dichiarazioneVersione?: string;
 };
 
 export type CorreggiTimbraturaRisposta = {
@@ -24,6 +26,7 @@ export async function correggiTimbratura({
   cantiereId,
   attivitaTipo,
   lavorazioni,
+  dichiarazioneVersione,
 }: Params): Promise<CorreggiTimbraturaRisposta> {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
@@ -37,7 +40,14 @@ export async function correggiTimbratura({
       [API_HEADERS.CONTENT_TYPE]: API_HEADERS.APPLICATION_JSON,
       [API_HEADERS.AUTHORIZATION]: `${API_HEADERS.BEARER_PREFIX}${token}`,
     },
-    body: JSON.stringify({ tipo, orario, cantiereId, attivitaTipo, lavorazioni }),
+    body: JSON.stringify({
+      tipo,
+      orario,
+      cantiereId,
+      attivitaTipo,
+      lavorazioni,
+      dichiarazione: dichiarazioneVersione ? { versione: dichiarazioneVersione, accettata: true } : undefined,
+    }),
   });
 
   const payload = await risposta.json().catch(() => null);

@@ -2,19 +2,15 @@ import type { NextRequest } from "next/server";
 import { Resend } from "resend";
 
 import { HTTP_STATUS } from "@/constants/api";
-import { CORREZIONI_TIMBRATURE_TESTI } from "@/constants/correzioniTimbrature";
+import { CORREZIONI_TIMBRATURE, CORREZIONI_TIMBRATURE_TESTI } from "@/constants/correzioniTimbrature";
 import { LAVORAZIONI_LIMITI, LAVORAZIONI_TESTI } from "@/constants/lavorazioni";
 import { TIMBRATURE } from "@/constants/stati";
 import { estraiBearerToken } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isRecord } from "@/lib/typeGuards";
-import { dataRomaOggi, giornoLavorativoRoma, oraRomaAttuale, romaLocalToUtc } from "@/lib/timezoneRoma";
-import { haAssenzaGiornataIntera } from "@/services/assenze/haAssenzaGiornataIntera";
-import { calcolaStatoDaUltimaTimbratura } from "@/services/timbrature/calcolaStato";
-import { caricaStatoGiornata } from "@/services/timbrature/statoGiornataDipendente";
-import { validaSequenzaTimbratura } from "@/services/timbrature/validaSequenzaTimbratura";
-import { valutaPromemoria } from "@/services/timbrature/valutaPromemoria";
+import { dataRomaOggi } from "@/lib/timezoneRoma";
 import { notificaAdminTimbratura } from "@/services/timbrature/notificaAdminTimbratura";
+import { validaFinestraCorrezione } from "@/services/timbrature/validaFinestraCorrezione";
 import type { TimbraturaLavorazioneInput } from "@/types/timbratureLavorazioni";
 
 export const runtime = "nodejs";
@@ -98,54 +94,36 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // ── La finestra di correzione va rivalutata qui: mai fidarsi del client ──
-  const inFerieOggi = await haAssenzaGiornataIntera({
-    dipendenteId: dipendente.id,
-    data: dataRomaOggi(),
-    supabaseClient: supabaseAdmin,
-  });
-  if (inFerieOggi) {
-    return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.IN_FERIE_O_PERMESSO, HTTP_STATUS.CONFLICT);
-  }
-
-  const statoGiornata = await caricaStatoGiornata(supabaseAdmin, user.id);
-  const promemoriaAttivo = valutaPromemoria(oraRomaAttuale(), statoGiornata, giornoLavorativoRoma());
-  if (promemoriaAttivo !== tipo) {
-    return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.FUORI_FINESTRA, HTTP_STATUS.CONFLICT);
-  }
-
-  const dichiarato = romaLocalToUtc(dataRomaOggi(), orario);
-  if (dichiarato.getTime() > Date.now()) {
-    return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.ORARIO_FUTURO, HTTP_STATUS.BAD_REQUEST);
-  }
-
-  const { data: ultimaTimbraturaVera } = await supabaseAdmin
-    .from("timbrature")
-    .select("id, tipo, cantiere_id, attivita_tipo, created_at")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
+  // Entrata: solo con la dichiarazione del dipendente (versione corrente).
+  // Il testo salvato è ricostruito qui, mai preso dal client.
+  const dichiarazione = CORREZIONI_TIMBRATURE_TESTI.DICHIARAZIONE_ENTRATA;
   if (
-    ultimaTimbraturaVera &&
-    new Date(ultimaTimbraturaVera.created_at).getTime() >= dichiarato.getTime()
+    tipo === TIMBRATURE.ENTRATA &&
+    (!isRecord(body.dichiarazione) ||
+      body.dichiarazione.accettata !== true ||
+      body.dichiarazione.versione !== dichiarazione.VERSIONE)
   ) {
-    return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.ORARIO_PRECEDENTE, HTTP_STATUS.BAD_REQUEST);
+    return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.DICHIARAZIONE_MANCANTE, HTTP_STATUS.BAD_REQUEST);
   }
 
-  const statoVero = calcolaStatoDaUltimaTimbratura(ultimaTimbraturaVera?.tipo);
-  const validazioneSequenza = validaSequenzaTimbratura(statoVero, tipo);
-  if (!validazioneSequenza.valida) {
-    return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.FUORI_FINESTRA, HTTP_STATUS.CONFLICT);
+  // ── La finestra di correzione va rivalutata qui: mai fidarsi del client ──
+  const finestra = await validaFinestraCorrezione({
+    userId: user.id,
+    dipendenteId: dipendente.id,
+    tipo,
+    orario,
+  });
+  if (!finestra.ok) {
+    return jsonErrore(finestra.errore, finestra.status);
   }
+  const { dichiarato, ultimaTimbratura: ultimaTimbraturaVera } = finestra;
 
   const cantiereId = tipo === TIMBRATURE.ENTRATA ? cantiereIdRichiesto : ultimaTimbraturaVera?.cantiere_id ?? null;
   const attivitaTipo =
     tipo === TIMBRATURE.ENTRATA ? attivitaTipoRichiesta : ultimaTimbraturaVera?.attivita_tipo ?? null;
 
   if (tipo === TIMBRATURE.ENTRATA && !cantiereId && !attivitaTipo) {
-    return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.GENERICO, HTTP_STATUS.BAD_REQUEST);
+    return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.CANTIERE_O_ATTIVITA, HTTP_STATUS.BAD_REQUEST);
   }
 
   // ── Tenant: il cantiere dichiarato deve appartenere all'azienda del dipendente ──
@@ -161,23 +139,89 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const { data: nuovaTimbratura, error: erroreInsert } = await supabaseAdmin
-    .from("timbrature")
-    .insert({
-      user_id: user.id,
-      cantiere_id: cantiereId,
-      attivita_tipo: attivitaTipo,
-      tipo,
-      azienda_id: dipendente.azienda_id,
-      created_at: dichiarato.toISOString(),
-      è_correzione: true,
-    })
-    .select("id")
-    .single();
+  let timbraturaId: string;
 
-  if (erroreInsert || !nuovaTimbratura) {
-    console.error("Errore inserimento autocorrezione timbratura", erroreInsert);
-    return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.GENERICO, HTTP_STATUS.INTERNAL_SERVER_ERROR);
+  if (tipo === TIMBRATURE.ENTRATA) {
+    const { data: idEntrata, error: erroreEntrata } = await supabaseAdmin.rpc("registra_entrata_dichiarata", {
+      p_user_id: user.id,
+      p_azienda_id: dipendente.azienda_id,
+      p_dipendente_id: dipendente.id,
+      p_cantiere_id: cantiereId,
+      p_attivita_tipo: attivitaTipo,
+      p_orario: dichiarato.toISOString(),
+      p_dichiarazione_versione: dichiarazione.VERSIONE,
+      p_dichiarazione_testo: dichiarazione.TESTO.replace("{ORARIO}", orario),
+      p_user_agent: request.headers.get("user-agent")?.slice(0, 500) ?? null,
+    });
+
+    if (erroreEntrata || typeof idEntrata !== "string") {
+      console.error("Errore registrazione entrata dichiarata", erroreEntrata);
+      return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.GENERICO, HTTP_STATUS.INTERNAL_SERVER_ERROR);
+    }
+    timbraturaId = idEntrata;
+  } else {
+    // Uscita: serve un codice email confermato per questo orario. Viene
+    // "consumato" prima dell'inserimento, così non vale per due uscite.
+    const confermatoDopo = new Date(
+      Date.now() - CORREZIONI_TIMBRATURE.CODICE_USCITA_CONFERMA_VALIDA_MINUTI * 60_000
+    ).toISOString();
+    const { data: codiceConfermato } = await supabaseAdmin
+      .from("codici_correzione_uscita")
+      .select("id")
+      .eq("dipendente_id", dipendente.id)
+      .eq("orario_dichiarato", dichiarato.toISOString())
+      .is("usato_il", null)
+      .gte("confermato_il", confermatoDopo)
+      .order("confermato_il", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const { data: codiceUsato } = codiceConfermato
+      ? await supabaseAdmin
+          .from("codici_correzione_uscita")
+          .update({ usato_il: new Date().toISOString() })
+          .eq("id", codiceConfermato.id)
+          .is("usato_il", null)
+          .select("id")
+          .maybeSingle()
+      : { data: null };
+
+    if (!codiceUsato) {
+      return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.CODICE_NON_CONFERMATO, HTTP_STATUS.FORBIDDEN);
+    }
+
+    const { data: nuovaTimbratura, error: erroreInsert } = await supabaseAdmin
+      .from("timbrature")
+      .insert({
+        user_id: user.id,
+        cantiere_id: cantiereId,
+        attivita_tipo: attivitaTipo,
+        tipo,
+        azienda_id: dipendente.azienda_id,
+        created_at: dichiarato.toISOString(),
+        è_correzione: true,
+      })
+      .select("id")
+      .single();
+
+    if (erroreInsert || !nuovaTimbratura) {
+      console.error("Errore inserimento autocorrezione timbratura", erroreInsert);
+      return jsonErrore(CORREZIONI_TIMBRATURE_TESTI.ERRORI.GENERICO, HTTP_STATUS.INTERNAL_SERVER_ERROR);
+    }
+    timbraturaId = nuovaTimbratura.id;
+
+    await supabaseAdmin
+      .from("codici_correzione_uscita")
+      .update({ timbratura_id: timbraturaId })
+      .eq("id", codiceUsato.id);
+
+    await supabaseAdmin.from("timbrature_autocorrezioni").insert({
+      azienda_id: dipendente.azienda_id,
+      dipendente_id: dipendente.id,
+      timbratura_id: timbraturaId,
+      tipo,
+      orario_dichiarato: dichiarato.toISOString(),
+    });
   }
 
   if (lavorazioniInput.length > 0) {
@@ -189,7 +233,7 @@ export async function POST(request: NextRequest) {
       .from("timbrature_lavorazioni")
       .upsert(
         lavorazioniUniche.map((lavorazione) => ({
-          timbratura_id: nuovaTimbratura.id,
+          timbratura_id: timbraturaId,
           lavorazione_id: lavorazione.lavorazioneId,
           percentuale_avanzamento: lavorazione.percentualeAvanzamento,
           azienda_id: dipendente.azienda_id,
@@ -214,14 +258,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  await supabaseAdmin.from("timbrature_autocorrezioni").insert({
-    azienda_id: dipendente.azienda_id,
-    dipendente_id: dipendente.id,
-    timbratura_id: nuovaTimbratura.id,
-    tipo,
-    orario_dichiarato: dichiarato.toISOString(),
-  });
-
   await notificaAdminTimbratura({
     dipendenteId: dipendente.id,
     tipo,
@@ -245,18 +281,38 @@ export async function POST(request: NextRequest) {
       if (destinatari.length > 0) {
         const resend = new Resend(apiKey);
         const nomeDipendente = `${dipendente.nome} ${dipendente.cognome}`.trim();
+        const oraRomaDichiarazione = new Intl.DateTimeFormat("it-IT", {
+          timeZone: "Europe/Rome",
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(new Date());
         await resend.emails.send({
           from: MITTENTE,
           to: destinatari,
-          subject: `Autocorrezione timbratura — ${nomeDipendente}`,
-          text: [
-            `${nomeDipendente} ha corretto una timbratura mancante.`,
-            "",
-            `Tipo: ${tipo === TIMBRATURE.ENTRATA ? "Entrata" : "Uscita"}`,
-            `Orario dichiarato: ${orario} del ${dataRomaOggi()}`,
-            "",
-            "Email generata automaticamente da Cantivo (cantivo.it).",
-          ].join("\n"),
+          subject:
+            tipo === TIMBRATURE.ENTRATA
+              ? `Entrata dichiarata da verificare — ${nomeDipendente}`
+              : `Autocorrezione uscita — ${nomeDipendente}`,
+          text: (tipo === TIMBRATURE.ENTRATA
+            ? [
+                `${nomeDipendente} non aveva timbrato l'entrata e ha dichiarato un orario di arrivo.`,
+                "",
+                `Orario dichiarato: ${orario} del ${dataRomaOggi()}`,
+                `Dichiarazione resa alle: ${oraRomaDichiarazione}`,
+                "",
+                "Testo accettato dal dipendente:",
+                dichiarazione.TESTO.replace("{ORARIO}", orario),
+                "",
+                "La giornata prosegue con l'orario dichiarato. Puoi verificarlo e modificarlo in seguito.",
+              ]
+            : [
+                `${nomeDipendente} ha corretto l'uscita mancante, confermandola con il codice ricevuto via email.`,
+                "",
+                `Orario dichiarato: ${orario} del ${dataRomaOggi()}`,
+              ]
+          )
+            .concat(["", "Email generata automaticamente da Cantivo (cantivo.it)."])
+            .join("\n"),
         });
       }
     } catch (errore) {
@@ -265,7 +321,7 @@ export async function POST(request: NextRequest) {
   }
 
   return Response.json(
-    { ok: true, id: nuovaTimbratura.id, cantiereId },
+    { ok: true, id: timbraturaId, cantiereId },
     { headers: NO_STORE }
   );
 }

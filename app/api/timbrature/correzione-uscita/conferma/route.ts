@@ -1,107 +1,105 @@
-import { supabase } from "@/lib/supabase";
-import { getAziendaIdFromAuthUser } from "@/lib/multiTenant";
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
+import { HTTP_STATUS } from "@/constants/api";
+import { CORREZIONI_TIMBRATURE, CORREZIONI_TIMBRATURE_TESTI } from "@/constants/correzioniTimbrature";
+import { estraiBearerToken } from "@/lib/auth";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { dataRomaOggi, romaLocalToUtc } from "@/lib/timezoneRoma";
+import { isRecord } from "@/lib/typeGuards";
+import { codiceCorrezioneValido } from "@/services/timbrature/codiciCorrezioneUscita";
+
+export const runtime = "nodejs";
+
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+const REGEX_ORARIO = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const REGEX_CODICE = /^\d{6}$/;
+
+function jsonErrore(errore: string, status: number) {
+  return Response.json({ errore }, { status, headers: NO_STORE });
+}
 
 export async function POST(request: NextRequest) {
-  try {
-    const { codice, orario } = (await request.json()) as {
-      codice: string;
-      orario: string;
-    };
+  const errori = CORREZIONI_TIMBRATURE_TESTI.ERRORI;
 
-    if (!codice || !orario) {
-      return NextResponse.json(
-        { error: "Codice e orario obbligatori" },
-        { status: 400 }
-      );
-    }
-
-    const authUser = await supabase.auth.getUser();
-    if (!authUser.data.user) {
-      return NextResponse.json({ error: "Non autenticato" }, { status: 401 });
-    }
-
-    const aziendaId = await getAziendaIdFromAuthUser(
-      supabase,
-      authUser.data.user.id
-    );
-
-    // Leggi dipendente
-    const { data: dipendente } = await supabase
-      .from("dipendenti")
-      .select("id, azienda_id")
-      .eq("auth_user_id", authUser.data.user.id)
-      .eq("attivo", true)
-      .maybeSingle();
-
-    if (!dipendente || dipendente.azienda_id !== aziendaId) {
-      return NextResponse.json({ error: "Dipendente non trovato" }, { status: 404 });
-    }
-
-    // Verifica codice
-    const { data: codiceRecord } = await supabase
-      .from("codici_correzione_timbratura")
-      .select("id, scadenza, confermato_il")
-      .eq("dipendente_id", dipendente.id)
-      .eq("codice", codice)
-      .eq("tipo", "USCITA")
-      .eq("orario_dichiarato", orario)
-      .maybeSingle();
-
-    if (!codiceRecord) {
-      return NextResponse.json(
-        { error: "Codice non valido" },
-        { status: 400 }
-      );
-    }
-
-    // Verifica scadenza
-    if (new Date() > new Date(codiceRecord.scadenza)) {
-      return NextResponse.json(
-        { error: "Codice scaduto (valido per 10 minuti)" },
-        { status: 410 }
-      );
-    }
-
-    // Verifica già confermato
-    if (codiceRecord.confermato_il) {
-      return NextResponse.json(
-        { error: "Codice già utilizzato" },
-        { status: 409 }
-      );
-    }
-
-    // Marca codice come confermato
-    await supabase
-      .from("codici_correzione_timbratura")
-      .update({ confermato_il: new Date().toISOString() })
-      .eq("id", codiceRecord.id);
-
-    // Inserisci timbratura di correzione (USCITA)
-    const { data: nuovaTimbratura, error: insertError } = await supabase
-      .from("timbrature")
-      .insert({
-        user_id: authUser.data.user.id,
-        tipo: "USCITA",
-        azienda_id: aziendaId,
-        created_at: orario,
-        è_correzione: true,
-      })
-      .select("id")
-      .single();
-
-    if (insertError || !nuovaTimbratura) {
-      return NextResponse.json(
-        { error: "Errore inserimento timbratura" },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json(
-      { message: "Correzione uscita confermata", id: nuovaTimbratura.id },
-      { status: 200 }
-    );
-  } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+  const accessToken = estraiBearerToken(request);
+  if (!accessToken) {
+    return jsonErrore("Token mancante", HTTP_STATUS.UNAUTHORIZED);
   }
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabaseAdmin.auth.getUser(accessToken);
+  if (authError || !user) {
+    return jsonErrore("Token non valido", HTTP_STATUS.UNAUTHORIZED);
+  }
+
+  const { data: dipendente } = await supabaseAdmin
+    .from("dipendenti")
+    .select("id")
+    .eq("auth_user_id", user.id)
+    .eq("attivo", true)
+    .maybeSingle();
+  if (!dipendente) {
+    return jsonErrore("Dipendente non trovato", HTTP_STATUS.FORBIDDEN);
+  }
+
+  const body = (await request.json().catch(() => null)) as unknown;
+  if (!isRecord(body) || typeof body.orario !== "string" || !REGEX_ORARIO.test(body.orario)) {
+    return jsonErrore(errori.ORARIO_OBBLIGATORIO, HTTP_STATUS.BAD_REQUEST);
+  }
+  if (typeof body.codice !== "string" || !REGEX_CODICE.test(body.codice)) {
+    return jsonErrore(errori.CODICE_FORMATO, HTTP_STATUS.BAD_REQUEST);
+  }
+
+  const dichiarato = romaLocalToUtc(dataRomaOggi(), body.orario);
+
+  const { data: riga } = await supabaseAdmin
+    .from("codici_correzione_uscita")
+    .select("id, codice_hash, tentativi, scadenza")
+    .eq("dipendente_id", dipendente.id)
+    .eq("orario_dichiarato", dichiarato.toISOString())
+    .is("confermato_il", null)
+    .is("usato_il", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!riga) {
+    return jsonErrore(errori.CODICE_ASSENTE, HTTP_STATUS.BAD_REQUEST);
+  }
+  if (new Date(riga.scadenza).getTime() < Date.now()) {
+    return jsonErrore(errori.CODICE_SCADUTO, HTTP_STATUS.BAD_REQUEST);
+  }
+  if (riga.tentativi >= CORREZIONI_TIMBRATURE.CODICE_USCITA_MAX_TENTATIVI) {
+    return jsonErrore(errori.CODICE_TROPPI_TENTATIVI, HTTP_STATUS.TROPPE_RICHIESTE);
+  }
+
+  // Il tentativo si conta prima di verificare, e solo se nessun'altra
+  // richiesta l'ha già contato: due invii in parallelo non raddoppiano i tentativi.
+  const { data: tentativoRegistrato } = await supabaseAdmin
+    .from("codici_correzione_uscita")
+    .update({ tentativi: riga.tentativi + 1 })
+    .eq("id", riga.id)
+    .eq("tentativi", riga.tentativi)
+    .select("id")
+    .maybeSingle();
+  if (!tentativoRegistrato) {
+    return jsonErrore(errori.CODICE_ERRATO, HTTP_STATUS.BAD_REQUEST);
+  }
+
+  if (!codiceCorrezioneValido(dipendente.id, body.codice, riga.codice_hash)) {
+    return jsonErrore(errori.CODICE_ERRATO, HTTP_STATUS.BAD_REQUEST);
+  }
+
+  const { error: erroreConferma } = await supabaseAdmin
+    .from("codici_correzione_uscita")
+    .update({ confermato_il: new Date().toISOString() })
+    .eq("id", riga.id);
+  if (erroreConferma) {
+    console.error("Errore conferma codice correzione uscita", erroreConferma);
+    return jsonErrore(errori.GENERICO, HTTP_STATUS.INTERNAL_SERVER_ERROR);
+  }
+
+  return Response.json({ ok: true }, { headers: NO_STORE });
 }

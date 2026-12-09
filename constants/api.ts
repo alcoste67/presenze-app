@@ -59,6 +59,10 @@ export const API_ROUTES = {
     "/api/push/unsubscribe",
   TIMBRATURE_CORREZIONE:
     "/api/timbrature/correzione",
+  TIMBRATURE_CORREZIONE_USCITA_RICHIEDI:
+    "/api/timbrature/correzione-uscita/richiedi",
+  TIMBRATURE_CORREZIONE_USCITA_CONFERMA:
+    "/api/timbrature/correzione-uscita/conferma",
   TIMBRATURE_NOTIFICA_ADMIN:
     "/api/timbrature/notifica-admin",
   PIANIFICAZIONI:
