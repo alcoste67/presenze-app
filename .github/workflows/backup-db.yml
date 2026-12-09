@@ -3,8 +3,9 @@ name: Backup database PROD
 # Backup giornaliero del database Supabase PROD (il piano Free non ha
 # backup automatici). Esporta ruoli, struttura e dati con la Supabase CLI,
 # verifica che il contenuto sia completo, cifra con AES-256 e conserva il
-# file per 30 giorni come artifact privato del repo (mai nel codice: dati
-# personali dei dipendenti).
+# file per 7 giorni come artifact privato del repo (mai nel codice: dati
+# personali dei dipendenti). Il Mac li copia ogni giorno su iCloud Drive e li
+# tiene 30 giorni: vedi scripts/backup-locale/.
 # NON include i file dello Storage (foto, PDF firmati): solo i loro riferimenti.
 #
 # Lo `schedule` di GitHub su questo account parte con ore di ritardo:
@@ -97,6 +98,6 @@ jobs:
         with:
           name: ${{ steps.cifra.outputs.nome }}
           path: ${{ steps.cifra.outputs.nome }}.tar.gz.gpg
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: error
           compression-level: 0
