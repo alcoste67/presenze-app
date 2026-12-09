@@ -17,7 +17,7 @@ done
 # fino al terminatore "\.".
 conta_righe() {
   local schema="$1" tabella="$2"
-  awk -v re="^COPY \"?${schema}\"?\\.\"?${tabella}\"? " '
+  awk -v re="^COPY \"?${schema}\"?[.]\"?${tabella}\"? " '
     $0 ~ re { dentro = 1; trovata = 1; next }
     dentro && $0 == "\\." { dentro = 0; next }
     dentro { n++ }
