@@ -53,6 +53,12 @@ jobs:
           if [ -z "$BACKUP_PASSPHRASE" ]; then echo "::error::Secret BACKUP_PASSPHRASE mancante"; exit 1; fi
           if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then echo "::error::BACKUP_PASSPHRASE troppo corta (minimo 20 caratteri)"; exit 1; fi
 
+      # Serve solo per lo script di verifica; nessun token salvato sul runner.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - uses: supabase/setup-cli@v1
         with:
           version: 3.4.0
