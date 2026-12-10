@@ -10,8 +10,8 @@ export const PROMEMORIA_RICHIESTE_ASSENZA = {
       "Questa richiesta è ancora in attesa. Finché non la approvi o la rifiuti, nel report paghe quei giorni restano vuoti:",
     PROMEMORIA_INTRO_PLURALE:
       "Queste richieste sono ancora in attesa. Finché non le approvi o le rifiuti, nel report paghe quei giorni restano vuoti:",
-    APPROVA_O_RIFIUTA_SINGOLARE: "Approvala o rifiutala dal Calendario",
-    APPROVA_O_RIFIUTA_PLURALE: "Approvale o rifiutale dal Calendario",
+    APPROVA_O_RIFIUTA_SINGOLARE: "Approvala o rifiutala qui",
+    APPROVA_O_RIFIUTA_PLURALE: "Approvale o rifiutale qui",
     PROMEMORIA_FINCHE:
       "Riceverai un promemoria ogni giorno lavorativo finché la richiesta non viene approvata o rifiutata.",
   },

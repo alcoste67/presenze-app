@@ -35,6 +35,7 @@ import type {
   PianificazioneLavoro,
 } from "@/types/pianificazioni";
 
+import { RichiesteAssenzaInAttesa } from "@/components/assenze/RichiesteAssenzaInAttesa";
 import { AppHeader } from "@/components/ui/AppHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -560,46 +561,11 @@ export default function BackofficeCalendarioPage() {
             <h2 className="font-heading text-lg font-medium text-text-primary mb-3">
               {ASSENZE_TESTI.RICHIESTE_IN_ATTESA}
             </h2>
-            {richiesteInAttesa.length === 0 ? (
-              <p className="text-sm text-text-muted">{ASSENZE_TESTI.NESSUNA_RICHIESTA_IN_ATTESA}</p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {richiesteInAttesa.map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-text-primary">
-                        {LABEL_TIPO_ASSENZA[r.tipo]} — {r.dipendenteNome}
-                      </p>
-                      <p className="text-xs text-text-muted">
-                        {r.dataInizio === r.dataFine ? formattaGiorno(r.dataInizio) : `${formattaGiorno(r.dataInizio)} → ${formattaGiorno(r.dataFine)}`}
-                        {!r.giornataIntera && ` · ${r.ore}h`}
-                        {r.nota && ` · ${r.nota}`}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        size="sm"
-                        loading={azioneRichiestaId === r.id}
-                        onClick={() => void gestisciRichiesta(r.id, "APPROVATA")}
-                      >
-                        {ASSENZE_TESTI.APPROVA}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={azioneRichiestaId === r.id}
-                        onClick={() => void gestisciRichiesta(r.id, "RIFIUTATA")}
-                      >
-                        {ASSENZE_TESTI.RIFIUTA}
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <RichiesteAssenzaInAttesa
+              richieste={richiesteInAttesa}
+              azioneRichiestaId={azioneRichiestaId}
+              onGestisci={(id, stato) => void gestisciRichiesta(id, stato)}
+            />
           </Card>
         )}
 

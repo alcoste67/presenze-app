@@ -36,6 +36,8 @@ export const APP_ROUTES = {
     "/backoffice/controllo-costi",
   BACKOFFICE_CALENDARIO:
     "/backoffice/calendario",
+  BACKOFFICE_APPROVAZIONI_ASSENZE:
+    "/backoffice/approvazioni-assenze",
   BACKOFFICE_CORREGGI_TIMBRATURA:
     "/backoffice/correggi-timbratura",
   BACKOFFICE_NOTE_SPESE:

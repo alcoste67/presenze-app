@@ -96,7 +96,7 @@ async function notificaAdminAzienda(
   for (const subscription of subscriptions || []) {
     const esito = await inviaPush(
       { endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth },
-      { titolo: params.titolo, corpo: params.corpoPush, url: APP_ROUTES.BACKOFFICE_CALENDARIO }
+      { titolo: params.titolo, corpo: params.corpoPush, url: APP_ROUTES.BACKOFFICE_APPROVAZIONI_ASSENZE }
     );
     if (esito.ok) {
       inviate += 1;
@@ -151,7 +151,7 @@ export async function avvisaAdminNuovaRichiestaAssenza(
       testoMail: [
         `${nome} ha chiesto: ${descrizione}.`,
         "",
-        `${testi.APPROVA_O_RIFIUTA_SINGOLARE}: ${baseUrl}${APP_ROUTES.BACKOFFICE_CALENDARIO}`,
+        `${testi.APPROVA_O_RIFIUTA_SINGOLARE}: ${baseUrl}${APP_ROUTES.BACKOFFICE_APPROVAZIONI_ASSENZE}`,
         "",
         testi.PROMEMORIA_FINCHE,
       ],
@@ -216,7 +216,7 @@ export async function inviaPromemoriaRichiesteAssenzaInAttesa(
         "",
         ...righe.map((riga) => `- ${riga}`),
         "",
-        `${una ? testi.APPROVA_O_RIFIUTA_SINGOLARE : testi.APPROVA_O_RIFIUTA_PLURALE}: ${baseUrl}${APP_ROUTES.BACKOFFICE_CALENDARIO}`,
+        `${una ? testi.APPROVA_O_RIFIUTA_SINGOLARE : testi.APPROVA_O_RIFIUTA_PLURALE}: ${baseUrl}${APP_ROUTES.BACKOFFICE_APPROVAZIONI_ASSENZE}`,
       ],
     });
   }
