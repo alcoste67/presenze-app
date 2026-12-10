@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
-import { Montserrat, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import Script from "next/script";
 import { ToastProvider } from "@/components/ui/Toast";
 import { RestrizioneSoloWallboxA2C } from "@/components/auth/RestrizioneSoloWallboxA2C";
 
-const montserrat = Montserrat({
+// Font nel progetto (non scaricati da Google a ogni build: il download
+// ogni tanto falliva e faceva fallire il deploy). Variabili, sottoinsieme
+// latin (lettere accentate ed € comprese), licenza OFL in app/fonts/.
+const montserrat = localFont({
+  src: "./fonts/montserrat-latin-wght-normal.woff2",
   variable: "--font-montserrat",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
+  weight: "100 900",
+  display: "swap",
 });
 
-const inter = Inter({
+const inter = localFont({
+  src: "./fonts/inter-latin-wght-normal.woff2",
   variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: "100 900",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
