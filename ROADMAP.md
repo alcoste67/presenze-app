@@ -337,8 +337,10 @@ vale solo lato app e solo sulle timbrature di oggi).
    prima dell'USCITA, mai l'USCITA diretta.
 2. **Regola nel database:** trigger su `timbrature` che usa
    `sequenza_timbrature_valida()` (migration `20261210000000`) su ogni INSERT,
-   così nessun percorso (app, API, chiusura turno) può più romperla. Prima di
-   attivarlo: query su PROD delle sequenze già rotte, da correggere o da
+   così nessun percorso (app, API, chiusura turno) può più romperla. Stessa
+   regola delle aggiunte admin (migration `20261210000001`): la sequenza vale
+   dentro la giornata (ora Italia) e la giornata inizia con un'ENTRATA. Prima
+   di attivarlo: query su PROD delle sequenze già rotte, da correggere o da
    escludere (il trigger guarda solo la timbratura precedente).
 3. **UI timbratura in pausa:** solo "Fine pausa". Da decidere: il cambio
    cantiere da pausa (oggi PAUSA → CAMBIO_CANTIERE è ammesso) resta o va tolto?
@@ -348,10 +350,56 @@ vale solo lato app e solo sulle timbrature di oggi).
    Limite noto: su iPhone le notifiche web non restano fisse sullo schermo,
    finiscono nel Centro notifiche; il ripetersi ogni 15 minuti fa da
    promemoria (decidere se ripetere o mandarla una volta sola).
+5. **Fine pausa dimenticata, correggibile dall'operaio con dichiarazione**
+   (decisione di Alex del 2026-12-10). In pausa l'unica azione resta "Fine
+   pausa", con due scelte: "Riprendo adesso" oppure "Ho ripreso alle…".
+   La seconda chiede l'orario e la dichiarazione di sicurezza, come l'entrata
+   dichiarata: stessa funzione nel database estesa al RIENTRO (timbratura e
+   dichiarazione nella stessa transazione), orario dopo l'inizio pausa, non
+   futuro, stesso giorno; mail all'admin; il riquadro "Entrate dichiarate da
+   verificare" diventa "Orari dichiarati da verificare". Lo stesso modulo
+   serve al punto 1 (turno del giorno prima rimasto in pausa).
+   Bozza del testo, da far validare al consulente insieme a quello
+   dell'entrata (`DICHIARAZIONE_RIENTRO`, `VERSIONE: "v1"` provvisoria):
+   "Dichiaro di aver ripreso il lavoro alle ore {ORARIO} di oggi e di aver
+   dimenticato di registrare la fine della pausa. Dichiaro inoltre che dalla
+   ripresa fino a questo momento non mi è accaduto alcun incidente, infortunio
+   o altro evento rilevante per la sicurezza sul lavoro. Sono consapevole che
+   questa dichiarazione viene conservata e che l'azienda può verificare e
+   modificare l'orario indicato."
+   Fuori da questo punto: l'inizio pausa dimenticato resta correggibile solo
+   dall'admin ("Aggiungi timbratura").
+6. **Uscite alle 17:00 esatte:** Picci William ha quasi tutte le uscite di
+   novembre alle 17:00:00 e il 9/12 un'uscita direttamente dalla pausa
+   (entrata 11:08, pausa 11:09, uscita 17:00). Capire quale percorso le crea
+   (chiusura turno precedente, correzione uscita con orario proposto, altro)
+   prima di scrivere il trigger del punto 2.
 
 ---
 
-## Promemoria aperti (aggiornato 2026-12-09)
+## TASK 9 — Timbrature perse con rete scarsa
+**Priorità: ALTA · Complessità: MEDIA · Rischio: MEDIO (orario delle timbrature)**
+
+**Perché:** nel report paghe di novembre 2026 ci sono giornate che i
+dipendenti ricordano di aver timbrato ma senza nessuna timbratura nel database,
+nemmeno su altri account (Costenaro Alessandro Marco 12, 25 e 27/11; Picci
+William 24/11). L'app non ha una coda offline: se la rete cade al tocco, la
+timbratura non si salva. Gli operai lavorano spesso con 4G scarso.
+
+**Da decidere/fare:**
+1. Prima verificare cosa vede oggi l'operaio quando l'inserimento fallisce
+   (errore chiaro e bloccante, o niente?). Il minimo è un errore impossibile
+   da non vedere, con "Riprova".
+2. Coda offline: la timbratura resta sul telefono e parte appena torna la
+   rete. Vincolo: il trigger `forza_orario_timbratura_dipendente` impone
+   l'orario del server (anti-retrodatazione), quindi una timbratura inviata
+   in ritardo prenderebbe l'ora dell'invio. Serve una API che accetti l'orario
+   del tocco solo entro un limite (es. 2 ore) e lo segni come "inviata in
+   ritardo", visibile all'admin.
+
+---
+
+## Promemoria aperti (aggiornato 2026-12-10)
 Cose rimandate ma decise: riprenderle prima di nuovi task.
 
 1. **Testo della dichiarazione di entrata** — in validazione dal consulente del lavoro.
@@ -380,3 +428,13 @@ Cose rimandate ma decise: riprenderle prima di nuovi task.
 7. (bassa priorità) **Foto nuove dei rapporti nello Storage** invece che nel
    database: non urgente, le foto compresse pesano ~60 KB (le 9 foto pesanti
    di luglio sono in rapporti firmati/inviati e restano dove sono).
+8. **Doppione in anagrafica:** "Costenaro Alessandro" e "COSTENARO ALESSANDRO
+   MARCO" sono due dipendenti con account diversi; il primo non ha timbrature
+   da novembre 2026. Verificare e disattivare il doppione.
+9. **Pagina Correggi timbratura senza ritorno a Presenze:** in alto c'è solo
+   il link Home; sulla PWA iPhone non c'è il tasto indietro. Aggiungere un
+   link "Report presenze" (una riga).
+10. **Part-time a forfait 4h e giornate vuote:** la pagina Correggi non le
+    mostra (regola voluta: un part-time non lavora per forza tutti i giorni),
+    quindi per loro l'admin usa solo "Aggiungi timbratura". Valutare se
+    mostrarle all'admin, senza promemoria automatici.
