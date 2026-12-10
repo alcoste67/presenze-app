@@ -58,6 +58,8 @@ export const MODIFICHE_TIMBRATURE_TESTI = {
 
 export const AGGIUNTE_TIMBRATURE_TESTI = {
   BOTTONE: "Aggiungi timbratura",
+  BOTTONE_CORREGGI: "Correggi giornate",
+  CORREGGI_SCEGLI_DIPENDENTE: "Scegli prima un dipendente nel filtro",
   DIALOG: {
     TITOLO: "Aggiungi timbratura mancante",
     DIPENDENTE: "Dipendente",

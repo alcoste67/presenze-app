@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Download, Home, Plus, Printer } from "lucide-react";
+import { AlertTriangle, CalendarCheck, Download, Home, Plus, Printer } from "lucide-react";
 
 import { getMessaggioErrore } from "@/lib/errors";
 import {
@@ -368,6 +368,24 @@ export default function BackofficePresenzePage() {
                 >
                   {AGGIUNTE_TIMBRATURE_TESTI.BOTTONE}
                 </Button>
+                {/* Giornate vuote e turni aperti del dipendente scelto nel filtro */}
+                {filtri.dipendenteId ? (
+                  <Link href={`${APP_ROUTES.BACKOFFICE_CORREGGI_TIMBRATURA}/${filtri.dipendenteId}`}>
+                    <Button type="button" variant="secondary" icon={<CalendarCheck className="h-4 w-4" />}>
+                      {AGGIUNTE_TIMBRATURE_TESTI.BOTTONE_CORREGGI}
+                    </Button>
+                  </Link>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    icon={<CalendarCheck className="h-4 w-4" />}
+                    disabled
+                    title={AGGIUNTE_TIMBRATURE_TESTI.CORREGGI_SCEGLI_DIPENDENTE}
+                  >
+                    {AGGIUNTE_TIMBRATURE_TESTI.BOTTONE_CORREGGI}
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="secondary"
