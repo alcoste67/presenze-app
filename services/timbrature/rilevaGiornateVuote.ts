@@ -40,11 +40,11 @@ async function aziendaRistrettaSoloWallboxA2C(
   return Boolean(data?.solo_checklist_wallbox_a2c);
 }
 
-function candidatiLavorativi(oggi: string, dataMinima: string): string[] {
+function candidatiLavorativi(oggi: string, dataMinima: string, dataInizio: string): string[] {
   const candidati: string[] = [];
-  for (let i = 1; i <= FINESTRA_GIORNI; i++) {
+  for (let i = 1; ; i++) {
     const data = sottraiGiorni(oggi, i);
-    if (data < dataMinima) break;
+    if (data < dataMinima || data < dataInizio) break;
     if (giornoLavorativoRoma(new Date(`${data}T12:00:00Z`))) {
       candidati.push(data);
     }
@@ -70,10 +70,13 @@ export type GiornataVuotaDipendente = {
  * Le aziende con solo_checklist_wallbox_a2c=true (es. FUNI) sono escluse:
  * i loro dipendenti non hanno accesso alla timbratura, quindi ogni
  * giorno risulterebbe sempre "vuoto".
+ * `dataInizio` (YYYY-MM-DD) sostituisce la finestra di 30 giorni: la
+ * pagina admin la usa per mostrare tutto il periodo correggibile.
  */
 export async function trovaGiornateVuoteDipendente(
   supabaseAdmin: SupabaseClient,
-  dipendente: DipendenteRiga
+  dipendente: DipendenteRiga,
+  dataInizio?: string
 ): Promise<string[]> {
   if (
     !dipendente.auth_user_id ||
@@ -88,7 +91,11 @@ export async function trovaGiornateVuoteDipendente(
 
   const oggi = dataRomaOggi();
   const dataMinima = dataRomaDi(dipendente.created_at);
-  const candidati = candidatiLavorativi(oggi, dataMinima);
+  const candidati = candidatiLavorativi(
+    oggi,
+    dataMinima,
+    dataInizio ?? sottraiGiorni(oggi, FINESTRA_GIORNI)
+  );
   if (candidati.length === 0) return [];
 
   const inizioFinestra = candidati[candidati.length - 1];

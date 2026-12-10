@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Download, Home, Printer } from "lucide-react";
+import { AlertTriangle, Download, Home, Plus, Printer } from "lucide-react";
 
 import { getMessaggioErrore } from "@/lib/errors";
 import {
@@ -13,8 +13,8 @@ import {
   REPORT_PRESENZE_TESTI,
 } from "@/constants/reportPresenze";
 import { APP_ROUTES } from "@/constants/routes";
-import { MODIFICHE_TIMBRATURE_TESTI } from "@/constants/modificheTimbrature";
-import { dataRomaDi, dataRomaOggi } from "@/lib/timezoneRoma";
+import { AGGIUNTE_TIMBRATURE_TESTI, MODIFICHE_TIMBRATURE_TESTI } from "@/constants/modificheTimbrature";
+import { dataRomaDi, inizioPeriodoModificabile } from "@/lib/timezoneRoma";
 
 import { loadCantieriBackoffice } from "@/services/cantieri/loadCantieriBackoffice";
 import { loadDipendenti } from "@/services/dipendenti/loadDipendenti";
@@ -35,6 +35,7 @@ import {
   ModificaOrarioDialog,
   type TimbraturaDaModificare,
 } from "@/components/timbrature/ModificaOrarioDialog";
+import { AggiungiTimbraturaDialog } from "@/components/timbrature/AggiungiTimbraturaDialog";
 import { EntrateDichiarateDaVerificare } from "@/components/timbrature/EntrateDichiarateDaVerificare";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -147,14 +148,6 @@ function validaFiltri(filtri: PresenzeReportFiltri) {
   return null;
 }
 
-// Stessa regola del database: modificabili solo mese corrente e precedente.
-function inizioPeriodoModificabile(): string {
-  const [anno, mese] = dataRomaOggi().split("-").map(Number);
-  const annoPrecedente = mese === 1 ? anno - 1 : anno;
-  const mesePrecedente = mese === 1 ? 12 : mese - 1;
-  return `${annoPrecedente}-${String(mesePrecedente).padStart(2, "0")}-01`;
-}
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function BackofficePresenzePage() {
@@ -174,6 +167,7 @@ export default function BackofficePresenzePage() {
   const [loadingPdf, setLoadingPdf] = useState(false);
   const [timbraturaDaModificare, setTimbraturaDaModificare] = useState<TimbraturaDaModificare | null>(null);
   const [versioneDichiarate, setVersioneDichiarate] = useState(0);
+  const [aggiuntaAperta, setAggiuntaAperta] = useState(false);
   const inizioPeriodo = inizioPeriodoModificabile();
 
   useEffect(() => {
@@ -229,6 +223,11 @@ export default function BackofficePresenzePage() {
   const handleOrarioModificato = () => {
     setTimbraturaDaModificare(null);
     setVersioneDichiarate((v) => v + 1);
+    void ricaricaReport();
+  };
+
+  const handleTimbraturaAggiunta = () => {
+    setAggiuntaAperta(false);
     void ricaricaReport();
   };
 
@@ -363,6 +362,15 @@ export default function BackofficePresenzePage() {
                 <Button
                   type="button"
                   variant="secondary"
+                  icon={<Plus className="h-4 w-4" />}
+                  onClick={() => setAggiuntaAperta(true)}
+                  disabled={loadingOpzioni}
+                >
+                  {AGGIUNTE_TIMBRATURE_TESTI.BOTTONE}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
                   icon={<Download className="h-4 w-4" />}
                   onClick={handleCsv}
                   disabled={!hasRisultati}
@@ -492,6 +500,15 @@ export default function BackofficePresenzePage() {
           timbratura={timbraturaDaModificare}
           onChiudi={() => setTimbraturaDaModificare(null)}
           onSalvata={handleOrarioModificato}
+        />
+      )}
+
+      {aggiuntaAperta && (
+        <AggiungiTimbraturaDialog
+          dipendenti={dipendenti.map((d) => ({ id: d.id, etichetta: formattaDipendenteOption(d) }))}
+          dipendenteIdIniziale={filtri.dipendenteId}
+          onChiudi={() => setAggiuntaAperta(false)}
+          onSalvata={handleTimbraturaAggiunta}
         />
       )}
     </div>

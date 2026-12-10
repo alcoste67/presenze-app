@@ -7,6 +7,8 @@ export async function creaGiornataLavorataAdmin({
   dipendenteId,
   data,
   oraIngresso,
+  oraInizioPausa,
+  oraFinePausa,
   oraUscita,
   cantiereId,
   attivitaTipo,
@@ -14,6 +16,9 @@ export async function creaGiornataLavorataAdmin({
   dipendenteId: string;
   data: string;
   oraIngresso: string;
+  /** null = giornata senza pausa (insieme a oraFinePausa). */
+  oraInizioPausa: string | null;
+  oraFinePausa: string | null;
   oraUscita: string;
   cantiereId: string | null;
   attivitaTipo: string | null;
@@ -30,7 +35,16 @@ export async function creaGiornataLavorataAdmin({
       [API_HEADERS.CONTENT_TYPE]: API_HEADERS.APPLICATION_JSON,
       [API_HEADERS.AUTHORIZATION]: `${API_HEADERS.BEARER_PREFIX}${token}`,
     },
-    body: JSON.stringify({ dipendenteId, data, oraIngresso, oraUscita, cantiereId, attivitaTipo }),
+    body: JSON.stringify({
+      dipendenteId,
+      data,
+      oraIngresso,
+      oraInizioPausa,
+      oraFinePausa,
+      oraUscita,
+      cantiereId,
+      attivitaTipo,
+    }),
   });
 
   const payload = await risposta.json().catch(() => null);

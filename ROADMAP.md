@@ -313,6 +313,44 @@ la lista dei cantieri più vicini.
 
 ---
 
+## TASK 8 — Sequenza timbrature rigida (entrata → pausa → fine pausa → uscita)
+**Priorità: ALTA (prossimo task) · Complessità: MEDIA · Rischio: MEDIO (timbrature in produzione)**
+
+**Perché:** report paghe di novembre 2026 con "Anomalia timbrature": un'uscita
+timbrata mentre il dipendente era in pausa (passata dalla chiusura del turno
+del giorno prima, che inserisce l'USCITA senza controllare la sequenza) e una
+pausa senza entrata (possibile prima del controllo del 2026-12-02, che però
+vale solo lato app e solo sulle timbrature di oggi).
+
+**Decisioni di Alex (2026-12-10):**
+- La sequenza è rigida, sempre: ENTRATA → PAUSA → RIENTRO ("fine pausa") →
+  … → USCITA. Da IN PAUSA non si esce senza prima chiudere la pausa.
+- In pausa l'app mostra solo il bottone "Fine pausa", nient'altro.
+- Pausa dimenticata: un'ora dopo l'inizio pausa parte una notifica push che
+  resta finché non si preme "Fine pausa".
+- Una giornata con timbrature non vale mai 0 ore: se c'è un'anomalia, si
+  corregge (strumenti admin "Modifica" / "Aggiungi timbratura"), non si azzera.
+
+**Da fare:**
+1. **Chiusura turno precedente** (`chiudi-turno-precedente`): se il turno è
+   rimasto in pausa, chiedere anche l'ora di fine pausa e inserire RIENTRO
+   prima dell'USCITA, mai l'USCITA diretta.
+2. **Regola nel database:** trigger su `timbrature` che usa
+   `sequenza_timbrature_valida()` (migration `20261210000000`) su ogni INSERT,
+   così nessun percorso (app, API, chiusura turno) può più romperla. Prima di
+   attivarlo: query su PROD delle sequenze già rotte, da correggere o da
+   escludere (il trigger guarda solo la timbratura precedente).
+3. **UI timbratura in pausa:** solo "Fine pausa". Da decidere: il cambio
+   cantiere da pausa (oggi PAUSA → CAMBIO_CANTIERE è ammesso) resta o va tolto?
+4. **Push pausa dimenticata:** nel cron ogni 15 minuti, dipendenti in pausa da
+   più di 60 minuti. Notifica con `requireInteraction` e stesso `tag` (si
+   rinnova senza duplicarsi); al RIENTRO la si chiude dal service worker.
+   Limite noto: su iPhone le notifiche web non restano fisse sullo schermo,
+   finiscono nel Centro notifiche; il ripetersi ogni 15 minuti fa da
+   promemoria (decidere se ripetere o mandarla una volta sola).
+
+---
+
 ## Promemoria aperti (aggiornato 2026-12-09)
 Cose rimandate ma decise: riprenderle prima di nuovi task.
 

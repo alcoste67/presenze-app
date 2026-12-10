@@ -1,13 +1,14 @@
 import type { NextRequest } from "next/server";
 
-import { ASSENZE_TESTI, RUOLI_APPROVA_ASSENZE } from "@/constants/assenze";
+import { ASSENZE_TESTI } from "@/constants/assenze";
 import { ATTIVITA } from "@/constants/attivita";
 import { HTTP_STATUS } from "@/constants/api";
+import { ERRORI_TIMBRATURE_ADMIN_DB, MOTIVO_GIORNATA_LAVORATA } from "@/constants/modificheTimbrature";
 import { TIMBRATURE_TESTI } from "@/constants/stati";
-import { estraiBearerToken } from "@/lib/auth";
 import { isRecord } from "@/lib/typeGuards";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { creaGiornataLavorata, GiornataLavorataError } from "@/services/timbrature/creaGiornataLavorata";
+import { romaLocalToUtc } from "@/lib/timezoneRoma";
+import { autenticaAdminRichiesta } from "@/services/timbrature/autenticaAdminRichiesta";
 import { validaDestinazioneTimbratura } from "@/services/timbrature/validaDestinazioneTimbratura";
 import type { TipoAttivita } from "@/types/attivita";
 
@@ -24,30 +25,21 @@ function jsonErrore(errore: string, status: number) {
   return Response.json({ errore }, { status, headers: NO_STORE });
 }
 
+function orarioFacoltativo(valore: unknown): string | null | undefined {
+  if (valore === undefined || valore === null || valore === "") return null;
+  return typeof valore === "string" && REGEX_ORARIO.test(valore) ? valore : undefined;
+}
+
+/**
+ * L'admin registra come lavorata una giornata senza timbrature: ENTRATA e
+ * USCITA, con PAUSA e RIENTRO se indicati. Controlli (ruolo, periodo,
+ * giornata vuota, sequenza) e registro avvengono nel database, in una
+ * sola transazione.
+ */
 export async function POST(request: NextRequest): Promise<Response> {
   try {
-    const accessToken = estraiBearerToken(request);
-    if (!accessToken) {
-      return jsonErrore(ASSENZE_TESTI.ERRORI.TOKEN_MANCANTE, HTTP_STATUS.UNAUTHORIZED);
-    }
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabaseAdmin.auth.getUser(accessToken);
-
-    if (authError || !user) {
-      return jsonErrore(ASSENZE_TESTI.ERRORI.TOKEN_NON_VALIDO, HTTP_STATUS.UNAUTHORIZED);
-    }
-
-    const { data: richiedente } = await supabaseAdmin
-      .from("dipendenti")
-      .select("id, azienda_id, ruolo")
-      .eq("auth_user_id", user.id)
-      .eq("attivo", true)
-      .maybeSingle();
-
-    if (!richiedente || !(RUOLI_APPROVA_ASSENZE as readonly string[]).includes(richiedente.ruolo)) {
+    const admin = await autenticaAdminRichiesta(request);
+    if (!admin) {
       return jsonErrore(ASSENZE_TESTI.ERRORI.ACCESSO_NEGATO, HTTP_STATUS.FORBIDDEN);
     }
 
@@ -64,6 +56,12 @@ export async function POST(request: NextRequest): Promise<Response> {
       !REGEX_ORARIO.test(body.oraUscita)
     ) {
       return jsonErrore(ASSENZE_TESTI.ERRORI.GENERICO, HTTP_STATUS.BAD_REQUEST);
+    }
+
+    const oraInizioPausa = orarioFacoltativo(body.oraInizioPausa);
+    const oraFinePausa = orarioFacoltativo(body.oraFinePausa);
+    if (oraInizioPausa === undefined || oraFinePausa === undefined || (oraInizioPausa === null) !== (oraFinePausa === null)) {
+      return jsonErrore(ERRORI_TIMBRATURE_ADMIN_DB.CANTIVO_ORARI_GIORNATA, HTTP_STATUS.BAD_REQUEST);
     }
 
     const cantiereId = typeof body.cantiereId === "string" && body.cantiereId ? body.cantiereId : null;
@@ -87,27 +85,45 @@ export async function POST(request: NextRequest): Promise<Response> {
         .eq("id", cantiereId)
         .maybeSingle();
 
-      if (!cantiere || cantiere.azienda_id !== richiedente.azienda_id) {
+      if (!cantiere || cantiere.azienda_id !== admin.azienda_id) {
         return jsonErrore(TIMBRATURE_TESTI.ERRORI.CANTIERE_NON_DISPONIBILE, HTTP_STATUS.BAD_REQUEST);
       }
     }
 
-    const { entrataId, uscitaId } = await creaGiornataLavorata({
-      aziendaId: richiedente.azienda_id,
-      dipendenteId: body.dipendenteId,
-      data: body.data,
-      oraIngresso: body.oraIngresso,
-      oraUscita: body.oraUscita,
-      cantiereId,
-      attivitaTipo,
-      supabaseClient: supabaseAdmin,
+    const { data: dipendente } = await supabaseAdmin
+      .from("dipendenti")
+      .select("id")
+      .eq("id", body.dipendenteId)
+      .eq("azienda_id", admin.azienda_id)
+      .maybeSingle();
+    if (!dipendente) {
+      return jsonErrore(ERRORI_TIMBRATURE_ADMIN_DB.CANTIVO_DIPENDENTE_NON_TROVATO, HTTP_STATUS.NOT_FOUND);
+    }
+
+    const utc = (ora: string | null) => (ora ? romaLocalToUtc(body.data as string, ora).toISOString() : null);
+
+    const { data: ids, error } = await supabaseAdmin.rpc("registra_giornata_lavorata_admin", {
+      p_dipendente_id: dipendente.id,
+      p_entrata: utc(body.oraIngresso),
+      p_inizio_pausa: utc(oraInizioPausa),
+      p_fine_pausa: utc(oraFinePausa),
+      p_uscita: utc(body.oraUscita),
+      p_cantiere_id: cantiereId,
+      p_attivita_tipo: attivitaTipo,
+      p_admin_id: admin.id,
+      p_motivo: MOTIVO_GIORNATA_LAVORATA,
     });
 
-    return Response.json({ ok: true, entrataId, uscitaId }, { headers: NO_STORE });
-  } catch (error: unknown) {
-    if (error instanceof GiornataLavorataError) {
-      return jsonErrore(error.message, HTTP_STATUS.CONFLICT);
+    if (error) {
+      const messaggio = ERRORI_TIMBRATURE_ADMIN_DB[error.message];
+      if (messaggio) {
+        return jsonErrore(messaggio, HTTP_STATUS.CONFLICT);
+      }
+      throw error;
     }
+
+    return Response.json({ ok: true, timbratureIds: ids }, { headers: NO_STORE });
+  } catch (error: unknown) {
     console.error("Errore creazione giornata lavorata", error);
     return jsonErrore(ASSENZE_TESTI.ERRORI.SALVATAGGIO, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }

@@ -46,15 +46,53 @@ export const MODIFICHE_TIMBRATURE_TESTI = {
     ORDINE_TIMBRATURE:
       "Il nuovo orario deve restare tra la timbratura precedente e quella successiva del dipendente",
     CARICAMENTO: "Impossibile caricare le entrate da verificare",
+    DIPENDENTE_NON_TROVATO: "Dipendente non trovato",
+    TIPO_NON_VALIDO: "Tipo di timbratura non valido",
+    SEQUENZA_NON_VALIDA:
+      "La timbratura non rispetta la sequenza entrata → pausa → fine pausa → uscita con le timbrature vicine",
+    GIORNATA_NON_VUOTA: "Questa giornata ha già delle timbrature registrate",
+    ORARI_GIORNATA:
+      "Gli orari devono essere in ordine (entrata, inizio pausa, fine pausa, uscita) e nello stesso giorno",
   },
 } as const;
 
-// Codici sollevati da modifica_orario_timbratura() nel database.
-export const ERRORI_MODIFICA_ORARIO_DB: Record<string, string> = {
+export const AGGIUNTE_TIMBRATURE_TESTI = {
+  BOTTONE: "Aggiungi timbratura",
+  DIALOG: {
+    TITOLO: "Aggiungi timbratura mancante",
+    DIPENDENTE: "Dipendente",
+    DIPENDENTE_PLACEHOLDER: "Seleziona dipendente",
+    TIPO: "Tipo",
+    DATA: "Data",
+    ORA: "Ora",
+    MOTIVO: "Motivo (obbligatorio)",
+    MOTIVO_PLACEHOLDER: "Es. rientro dalla pausa non timbrato",
+    AVVISO_SEQUENZA:
+      "La sequenza deve restare entrata → pausa → fine pausa → uscita. Cantiere e attività vengono copiati dalla timbratura vicina dello stesso giorno.",
+    AVVISO_DIPENDENTE: "Il dipendente riceverà una email con l'aggiunta e il motivo.",
+    SALVA: "Aggiungi",
+    ANNULLA: "Annulla",
+    SALVATA: "Timbratura aggiunta",
+  },
+  ERRORI: {
+    DIPENDENTE_OBBLIGATORIO: "Seleziona il dipendente",
+  },
+} as const;
+
+/** Motivo registrato quando l'admin segna come lavorata una giornata senza timbrature. */
+export const MOTIVO_GIORNATA_LAVORATA = "Giornata lavorata registrata dall'amministratore";
+
+// Codici CANTIVO_ sollevati dalle funzioni admin sulle timbrature nel database.
+export const ERRORI_TIMBRATURE_ADMIN_DB: Record<string, string> = {
   CANTIVO_TIMBRATURA_NON_TROVATA: MODIFICHE_TIMBRATURE_TESTI.ERRORI.TIMBRATURA_NON_TROVATA,
   CANTIVO_NON_AUTORIZZATO: MODIFICHE_TIMBRATURE_TESTI.ERRORI.NON_AUTORIZZATO,
   CANTIVO_MOTIVO_OBBLIGATORIO: MODIFICHE_TIMBRATURE_TESTI.ERRORI.MOTIVO_OBBLIGATORIO,
   CANTIVO_FUORI_PERIODO: MODIFICHE_TIMBRATURE_TESTI.ERRORI.FUORI_PERIODO,
   CANTIVO_ORARIO_FUTURO: MODIFICHE_TIMBRATURE_TESTI.ERRORI.ORARIO_FUTURO,
   CANTIVO_ORDINE_TIMBRATURE: MODIFICHE_TIMBRATURE_TESTI.ERRORI.ORDINE_TIMBRATURE,
+  CANTIVO_DIPENDENTE_NON_TROVATO: MODIFICHE_TIMBRATURE_TESTI.ERRORI.DIPENDENTE_NON_TROVATO,
+  CANTIVO_TIPO_NON_VALIDO: MODIFICHE_TIMBRATURE_TESTI.ERRORI.TIPO_NON_VALIDO,
+  CANTIVO_SEQUENZA_NON_VALIDA: MODIFICHE_TIMBRATURE_TESTI.ERRORI.SEQUENZA_NON_VALIDA,
+  CANTIVO_GIORNATA_NON_VUOTA: MODIFICHE_TIMBRATURE_TESTI.ERRORI.GIORNATA_NON_VUOTA,
+  CANTIVO_ORARI_GIORNATA: MODIFICHE_TIMBRATURE_TESTI.ERRORI.ORARI_GIORNATA,
 };

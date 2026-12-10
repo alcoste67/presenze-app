@@ -14,6 +14,14 @@ export function dataRomaOggi(): string {
   return dataRomaDi(new Date());
 }
 
+/** Primo giorno del mese precedente (YYYY-MM-DD, ora Italia): inizio del periodo correggibile dall'admin. */
+export function inizioPeriodoModificabile(): string {
+  const [anno, mese] = dataRomaOggi().split("-").map(Number);
+  const annoPrecedente = mese === 1 ? anno - 1 : anno;
+  const mesePrecedente = mese === 1 ? 12 : mese - 1;
+  return `${annoPrecedente}-${String(mesePrecedente).padStart(2, "0")}-01`;
+}
+
 export function oraRomaAttuale(): number {
   return Number(
     new Intl.DateTimeFormat("it-IT", {

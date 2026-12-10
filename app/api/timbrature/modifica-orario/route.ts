@@ -1,22 +1,25 @@
 import type { NextRequest } from "next/server";
-import { Resend } from "resend";
 
 import { HTTP_STATUS } from "@/constants/api";
 import {
-  ERRORI_MODIFICA_ORARIO_DB,
+  ERRORI_TIMBRATURE_ADMIN_DB,
   MODIFICHE_TIMBRATURE,
   MODIFICHE_TIMBRATURE_TESTI,
 } from "@/constants/modificheTimbrature";
-import { LABEL_TIMBRATURE_REPORT } from "@/constants/reportPresenze";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { romaLocalToUtc } from "@/lib/timezoneRoma";
 import { isRecord } from "@/lib/typeGuards";
 import { autenticaAdminRichiesta } from "@/services/timbrature/autenticaAdminRichiesta";
+import {
+  avvisaDipendenteTimbratura,
+  etichettaTipoTimbratura,
+  formattaDataRoma,
+  formattaOraRoma,
+} from "@/services/timbrature/avvisaDipendenteTimbratura";
 import type { TipoTimbratura } from "@/types/timbrature";
 
 export const runtime = "nodejs";
 
-const MITTENTE = "Cantivo <notifiche@cantivo.it>";
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 const REGEX_DATA = /^\d{4}-\d{2}-\d{2}$/;
 const REGEX_ORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -24,18 +27,6 @@ const REGEX_ORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
 function jsonErrore(errore: string, status: number) {
   return Response.json({ errore }, { status, headers: NO_STORE });
 }
-
-const formattaData = new Intl.DateTimeFormat("it-IT", {
-  timeZone: "Europe/Rome",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
-const formattaOra = new Intl.DateTimeFormat("it-IT", {
-  timeZone: "Europe/Rome",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 /** L'admin modifica l'orario di una timbratura (motivo obbligatorio, registro, mail al dipendente). */
 export async function POST(request: NextRequest): Promise<Response> {
@@ -93,7 +84,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   });
 
   if (erroreModifica) {
-    const messaggio = ERRORI_MODIFICA_ORARIO_DB[erroreModifica.message];
+    const messaggio = ERRORI_TIMBRATURE_ADMIN_DB[erroreModifica.message];
     if (messaggio) {
       return jsonErrore(messaggio, HTTP_STATUS.CONFLICT);
     }
@@ -101,63 +92,22 @@ export async function POST(request: NextRequest): Promise<Response> {
     return jsonErrore(testi.GENERICO, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 
-  await avvisaDipendente({
+  const tipo = etichettaTipoTimbratura(timbratura.tipo as TipoTimbratura);
+  const orarioPrima = new Date(timbratura.created_at);
+  const giorno = formattaDataRoma.format(orarioPrima);
+  const nomeAdmin = `${admin.nome ?? ""} ${admin.cognome ?? ""}`.trim();
+  await avvisaDipendenteTimbratura({
     authUserId: timbratura.user_id,
     aziendaId: admin.azienda_id,
-    tipo: timbratura.tipo as TipoTimbratura,
-    orarioPrima: new Date(timbratura.created_at),
-    orarioDopo: nuovoOrario,
-    nomeAdmin: `${admin.nome ?? ""} ${admin.cognome ?? ""}`.trim(),
-    motivo,
+    oggetto: `Modifica del tuo orario di ${tipo} del ${giorno}`,
+    righe: [
+      `${nomeAdmin || "L'amministratore"} ha modificato il tuo orario di ${tipo}:`,
+      `da ${formattaOraRoma.format(orarioPrima)} del ${giorno}`,
+      `a ${formattaOraRoma.format(nuovoOrario)} del ${formattaDataRoma.format(nuovoOrario)}`,
+      "",
+      `Motivo: ${motivo}`,
+    ],
   });
 
   return Response.json({ ok: true }, { headers: NO_STORE });
-}
-
-// Best-effort: la modifica è già salvata, un errore di invio non la annulla.
-async function avvisaDipendente(params: {
-  authUserId: string;
-  aziendaId: string;
-  tipo: TipoTimbratura;
-  orarioPrima: Date;
-  orarioDopo: Date;
-  nomeAdmin: string;
-  motivo: string;
-}) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return;
-
-  try {
-    const { data: dipendente } = await supabaseAdmin
-      .from("dipendenti")
-      .select("email, nome")
-      .eq("auth_user_id", params.authUserId)
-      .eq("azienda_id", params.aziendaId)
-      .maybeSingle();
-    if (!dipendente?.email) return;
-
-    const tipo = (LABEL_TIMBRATURE_REPORT[params.tipo] ?? "timbratura").toLowerCase();
-    const giorno = formattaData.format(params.orarioPrima);
-
-    await new Resend(apiKey).emails.send({
-      from: MITTENTE,
-      to: [dipendente.email],
-      subject: `Modifica del tuo orario di ${tipo} del ${giorno}`,
-      text: [
-        `Ciao ${dipendente.nome ?? ""},`.trim(),
-        "",
-        `${params.nomeAdmin || "L'amministratore"} ha modificato il tuo orario di ${tipo}:`,
-        `da ${formattaOra.format(params.orarioPrima)} del ${giorno}`,
-        `a ${formattaOra.format(params.orarioDopo)} del ${formattaData.format(params.orarioDopo)}`,
-        "",
-        `Motivo: ${params.motivo}`,
-        "",
-        "Se non sei d'accordo, parlane subito con il tuo responsabile.",
-        "",
-        "Email generata automaticamente da Cantivo (cantivo.it).",
-      ].join("\n"),
-    });
-  } catch (errore) {
-    console.error("Errore invio mail modifica orario al dipendente", errore);
-  }
 }

@@ -9,6 +9,7 @@ import { APP_ROUTES } from "@/constants/routes";
 import { RUOLI_DIPENDENTE } from "@/constants/ruoliDipendente";
 import { ANOMALIE_TIMBRATURE_TESTI } from "@/constants/anomalieTimbrature";
 import { ASSENZE_TESTI, LABEL_TIPO_ASSENZA, TIPO_ASSENZA } from "@/constants/assenze";
+import { MODIFICHE_TIMBRATURE_TESTI } from "@/constants/modificheTimbrature";
 import { supabase } from "@/lib/supabase";
 import { dataRomaDi, dataRomaOggi } from "@/lib/timezoneRoma";
 import { getMessaggioErrore } from "@/lib/errors";
@@ -108,6 +109,9 @@ export default function CorreggiTimbraturaPage() {
   const [cantiereIdLavorata, setCantiereIdLavorata] = useState("");
   const [attivitaTipoLavorata, setAttivitaTipoLavorata] = useState<TipoAttivita | "">("");
   const [oraIngressoLavorata, setOraIngressoLavorata] = useState("08:00");
+  const [conPausaLavorata, setConPausaLavorata] = useState(true);
+  const [oraInizioPausaLavorata, setOraInizioPausaLavorata] = useState("12:00");
+  const [oraFinePausaLavorata, setOraFinePausaLavorata] = useState("13:00");
   const [oraUscitaLavorata, setOraUscitaLavorata] = useState("17:00");
   const [invioGiornataLavorataInCorso, setInvioGiornataLavorataInCorso] = useState(false);
 
@@ -183,6 +187,9 @@ export default function CorreggiTimbraturaPage() {
     setCantiereIdLavorata("");
     setAttivitaTipoLavorata("");
     setOraIngressoLavorata("08:00");
+    setConPausaLavorata(true);
+    setOraInizioPausaLavorata("12:00");
+    setOraFinePausaLavorata("13:00");
     setOraUscitaLavorata("17:00");
     setRigaAperta((precedente) => (precedente === data ? null : data));
   };
@@ -251,6 +258,14 @@ export default function CorreggiTimbraturaPage() {
   };
 
   const handleCreaGiornataLavorata = async (data: string) => {
+    const orari = conPausaLavorata
+      ? [oraIngressoLavorata, oraInizioPausaLavorata, oraFinePausaLavorata, oraUscitaLavorata]
+      : [oraIngressoLavorata, oraUscitaLavorata];
+    // "HH:MM" si confronta correttamente come stringa.
+    if (orari.some((ora) => !ora) || orari.some((ora, i) => i > 0 && ora <= orari[i - 1])) {
+      toast.error(MODIFICHE_TIMBRATURE_TESTI.ERRORI.ORARI_GIORNATA);
+      return;
+    }
     if (!cantiereIdLavorata && !attivitaTipoLavorata) {
       toast.error("Seleziona un cantiere oppure un'attività");
       return;
@@ -266,6 +281,8 @@ export default function CorreggiTimbraturaPage() {
         dipendenteId,
         data,
         oraIngresso: oraIngressoLavorata,
+        oraInizioPausa: conPausaLavorata ? oraInizioPausaLavorata : null,
+        oraFinePausa: conPausaLavorata ? oraFinePausaLavorata : null,
         oraUscita: oraUscitaLavorata,
         cantiereId: cantiereIdLavorata || null,
         attivitaTipo: attivitaTipoLavorata || null,
@@ -558,6 +575,40 @@ export default function CorreggiTimbraturaPage() {
                                 />
                               </div>
                             </div>
+                            <label className="mt-3 flex cursor-pointer items-center gap-3">
+                              <input
+                                type="checkbox"
+                                checked={conPausaLavorata}
+                                onChange={(e) => setConPausaLavorata(e.target.checked)}
+                                disabled={invioGiornataLavorataInCorso}
+                                className="h-4 w-4 shrink-0 cursor-pointer accent-brand-500"
+                              />
+                              <span className="text-sm text-text-primary">Pausa pranzo</span>
+                            </label>
+                            {conPausaLavorata && (
+                              <div className="mt-3 flex gap-3">
+                                <div className="min-w-0 flex-1">
+                                  <Input
+                                    label="Inizio pausa"
+                                    type="time"
+                                    className="w-full min-w-0"
+                                    value={oraInizioPausaLavorata}
+                                    onChange={(e) => setOraInizioPausaLavorata(e.target.value)}
+                                    disabled={invioGiornataLavorataInCorso}
+                                  />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <Input
+                                    label="Fine pausa"
+                                    type="time"
+                                    className="w-full min-w-0"
+                                    value={oraFinePausaLavorata}
+                                    onChange={(e) => setOraFinePausaLavorata(e.target.value)}
+                                    disabled={invioGiornataLavorataInCorso}
+                                  />
+                                </div>
+                              </div>
+                            )}
                             <div className="mt-3 grid gap-3">
                               <SelectCantiere
                                 cantieri={cantieri}

@@ -7,7 +7,7 @@ import { RUOLI_DIPENDENTE } from "@/constants/ruoliDipendente";
 import { estraiBearerToken } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isRecord } from "@/lib/typeGuards";
-import { romaLocalToUtc } from "@/lib/timezoneRoma";
+import { inizioPeriodoModificabile, romaLocalToUtc } from "@/lib/timezoneRoma";
 import { inviaPush } from "@/lib/webPush";
 import { calcolaTurnoApertoENetteOre } from "@/services/timbrature/calcolaOreNetteTurnoAperto";
 import { trovaGiornateVuoteDipendente } from "@/services/timbrature/rilevaGiornateVuote";
@@ -93,13 +93,19 @@ export async function GET(request: NextRequest): Promise<Response> {
 
   const dipendenteNome = `${target.nome} ${target.cognome}`.trim();
 
-  const giornateVuote = await trovaGiornateVuoteDipendente(supabaseAdmin, {
-    id: target.id,
-    azienda_id: target.azienda_id,
-    auth_user_id: target.auth_user_id,
-    created_at: target.created_at,
-    tipo_conteggio_ore: target.tipo_conteggio_ore,
-  });
+  // L'admin vede tutto il periodo che può ancora correggere (mese in corso
+  // e precedente), non solo i 30 giorni dei promemoria.
+  const giornateVuote = await trovaGiornateVuoteDipendente(
+    supabaseAdmin,
+    {
+      id: target.id,
+      azienda_id: target.azienda_id,
+      auth_user_id: target.auth_user_id,
+      created_at: target.created_at,
+      tipo_conteggio_ore: target.tipo_conteggio_ore,
+    },
+    inizioPeriodoModificabile()
+  );
 
   const turno = await caricaTurnoApertoTarget(target.auth_user_id);
   if (!turno) {

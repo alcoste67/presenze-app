@@ -3,7 +3,7 @@ import { API_HEADERS, API_ROUTES } from "@/constants/api";
 import { getMessaggioErroreApi } from "@/lib/errors";
 import { isRecord } from "@/lib/typeGuards";
 import { MODIFICHE_TIMBRATURE_TESTI } from "@/constants/modificheTimbrature";
-import type { EntrataDichiarata } from "@/types/modificheTimbrature";
+import type { EntrataDichiarata, TipoTimbraturaAggiungibile } from "@/types/modificheTimbrature";
 
 async function chiamaApi(url: string, init: { method: "GET" | "POST"; body?: unknown }, fallback: string) {
   const { data, error } = await supabase.auth.getSession();
@@ -54,6 +54,20 @@ export async function modificaOrarioTimbratura(params: {
 }): Promise<void> {
   await chiamaApi(
     API_ROUTES.TIMBRATURE_MODIFICA_ORARIO,
+    { method: "POST", body: params },
+    MODIFICHE_TIMBRATURE_TESTI.ERRORI.GENERICO
+  );
+}
+
+export async function aggiungiTimbraturaAdmin(params: {
+  dipendenteId: string;
+  tipo: TipoTimbraturaAggiungibile;
+  data: string;
+  ora: string;
+  motivo: string;
+}): Promise<void> {
+  await chiamaApi(
+    API_ROUTES.TIMBRATURE_AGGIUNGI,
     { method: "POST", body: params },
     MODIFICHE_TIMBRATURE_TESTI.ERRORI.GENERICO
   );
