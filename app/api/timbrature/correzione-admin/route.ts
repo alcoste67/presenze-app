@@ -94,7 +94,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   const dipendenteNome = `${target.nome} ${target.cognome}`.trim();
 
   // L'admin vede tutto il periodo che può ancora correggere (mese in corso
-  // e precedente), non solo i 30 giorni dei promemoria.
+  // e precedente), non solo i 30 giorni dei promemoria, part-time compresi.
   const giornateVuote = await trovaGiornateVuoteDipendente(
     supabaseAdmin,
     {
@@ -104,12 +104,16 @@ export async function GET(request: NextRequest): Promise<Response> {
       created_at: target.created_at,
       tipo_conteggio_ore: target.tipo_conteggio_ore,
     },
-    inizioPeriodoModificabile()
+    { dataInizio: inizioPeriodoModificabile(), includiPartTime: true }
   );
+  const tipoConteggioOre = target.tipo_conteggio_ore as string;
 
   const turno = await caricaTurnoApertoTarget(target.auth_user_id);
   if (!turno) {
-    return Response.json({ dipendenteNome, turnoAperto: null, giornateVuote }, { headers: NO_STORE });
+    return Response.json(
+      { dipendenteNome, tipoConteggioOre, turnoAperto: null, giornateVuote },
+      { headers: NO_STORE }
+    );
   }
 
   const { data: proposte } = await supabaseAdmin
@@ -122,6 +126,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   return Response.json(
     {
       dipendenteNome,
+      tipoConteggioOre,
       giornateVuote,
       turnoAperto: {
         dipendenteNome,

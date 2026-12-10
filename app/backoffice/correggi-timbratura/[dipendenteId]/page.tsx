@@ -10,6 +10,7 @@ import { RUOLI_DIPENDENTE } from "@/constants/ruoliDipendente";
 import { ANOMALIE_TIMBRATURE_TESTI } from "@/constants/anomalieTimbrature";
 import { ASSENZE_TESTI, LABEL_TIPO_ASSENZA, TIPO_ASSENZA } from "@/constants/assenze";
 import { MODIFICHE_TIMBRATURE_TESTI } from "@/constants/modificheTimbrature";
+import { TIPO_CONTEGGIO_ORE } from "@/constants/tipoConteggioOre";
 import { supabase } from "@/lib/supabase";
 import { dataRomaDi, dataRomaOggi } from "@/lib/timezoneRoma";
 import { getMessaggioErrore } from "@/lib/errors";
@@ -87,6 +88,7 @@ export default function CorreggiTimbraturaPage() {
   const [turno, setTurno] = useState<TurnoApertoInfo | null>(null);
   const [giornateVuote, setGiornateVuote] = useState<string[]>([]);
   const [dipendenteNome, setDipendenteNome] = useState("");
+  const [partTime4h, setPartTime4h] = useState(false);
   const [dataUscita, setDataUscita] = useState("");
   const [oraUscita, setOraUscita] = useState("");
   const [invioInCorso, setInvioInCorso] = useState(false);
@@ -156,6 +158,7 @@ export default function CorreggiTimbraturaPage() {
         if (!attivo) return;
 
         setDipendenteNome(dati.dipendenteNome);
+        setPartTime4h(dati.tipoConteggioOre === TIPO_CONTEGGIO_ORE.GIORNATA_FORFAIT_4H);
         setTurno(dati.turnoAperto);
         setGiornateVuote(dati.giornateVuote || []);
       } catch (error: unknown) {
@@ -187,10 +190,11 @@ export default function CorreggiTimbraturaPage() {
     setCantiereIdLavorata("");
     setAttivitaTipoLavorata("");
     setOraIngressoLavorata("08:00");
-    setConPausaLavorata(true);
+    // Part-time a forfait 4h: mezza giornata senza pausa.
+    setConPausaLavorata(!partTime4h);
     setOraInizioPausaLavorata("12:00");
     setOraFinePausaLavorata("13:00");
-    setOraUscitaLavorata("17:00");
+    setOraUscitaLavorata(partTime4h ? "12:00" : "17:00");
     setRigaAperta((precedente) => (precedente === data ? null : data));
   };
 

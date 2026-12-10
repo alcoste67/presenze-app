@@ -13,6 +13,7 @@ export type TurnoApertoInfo = {
 
 export type DatiCorrezioneTimbratura = {
   dipendenteNome: string;
+  tipoConteggioOre?: string;
   turnoAperto: TurnoApertoInfo | null;
   giornateVuote: string[];
 };

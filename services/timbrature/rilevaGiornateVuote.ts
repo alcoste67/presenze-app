@@ -70,17 +70,20 @@ export type GiornataVuotaDipendente = {
  * Le aziende con solo_checklist_wallbox_a2c=true (es. FUNI) sono escluse:
  * i loro dipendenti non hanno accesso alla timbratura, quindi ogni
  * giorno risulterebbe sempre "vuoto".
- * `dataInizio` (YYYY-MM-DD) sostituisce la finestra di 30 giorni: la
- * pagina admin la usa per mostrare tutto il periodo correggibile.
+ * Opzioni usate solo dalla pagina admin (i promemoria restano come sopra):
+ * - `dataInizio` (YYYY-MM-DD) sostituisce la finestra di 30 giorni, per
+ *   mostrare tutto il periodo correggibile;
+ * - `includiPartTime` mostra anche i giorni vuoti dei forfait 4h, che
+ *   l'admin sa se erano lavorati.
  */
 export async function trovaGiornateVuoteDipendente(
   supabaseAdmin: SupabaseClient,
   dipendente: DipendenteRiga,
-  dataInizio?: string
+  opzioni: { dataInizio?: string; includiPartTime?: boolean } = {}
 ): Promise<string[]> {
   if (
     !dipendente.auth_user_id ||
-    dipendente.tipo_conteggio_ore === TIPO_CONTEGGIO_ORE.GIORNATA_FORFAIT_4H
+    (dipendente.tipo_conteggio_ore === TIPO_CONTEGGIO_ORE.GIORNATA_FORFAIT_4H && !opzioni.includiPartTime)
   ) {
     return [];
   }
@@ -94,7 +97,7 @@ export async function trovaGiornateVuoteDipendente(
   const candidati = candidatiLavorativi(
     oggi,
     dataMinima,
-    dataInizio ?? sottraiGiorni(oggi, FINESTRA_GIORNI)
+    opzioni.dataInizio ?? sottraiGiorni(oggi, FINESTRA_GIORNI)
   );
   if (candidati.length === 0) return [];
 
