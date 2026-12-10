@@ -1,12 +1,10 @@
-import { Resend } from "resend";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { LABEL_TIPO_ASSENZA, RUOLI_APPROVA_ASSENZE } from "@/constants/assenze";
 import { PROMEMORIA_RICHIESTE_ASSENZA } from "@/constants/promemoriaRichiesteAssenza";
 import { APP_ROUTES } from "@/constants/routes";
-import { inviaPush } from "@/lib/webPush";
+import { notificaAdminAzienda } from "@/services/notifiche/notificaAdminAzienda";
 
-const MITTENTE = "Cantivo <notifiche@cantivo.it>";
 const FINESTRA_MINUTI_CRON = 15;
 const MS_GIORNO = 24 * 60 * 60 * 1000;
 
@@ -58,71 +56,6 @@ async function nomiDipendenti(
   return new Map((data || []).map((d) => [d.id as string, `${d.nome} ${d.cognome}`.trim()]));
 }
 
-/**
- * Push + email agli ADMIN/SUPERADMIN attivi di UNA azienda. Best-effort:
- * un errore di invio non deve mai bloccare chi chiama.
- */
-async function notificaAdminAzienda(
-  supabaseAdmin: SupabaseClient,
-  params: {
-    aziendaId: string;
-    escludiDipendenteId?: string;
-    titolo: string;
-    corpoPush: string;
-    oggettoMail: string;
-    testoMail: string[];
-  }
-): Promise<number> {
-  const { data: admin } = await supabaseAdmin
-    .from("dipendenti")
-    .select("id, email")
-    .eq("azienda_id", params.aziendaId)
-    .in("ruolo", [...RUOLI_APPROVA_ASSENZE])
-    .eq("attivo", true);
-
-  const destinatari = (admin || []).filter((a) => a.id !== params.escludiDipendenteId);
-  if (destinatari.length === 0) return 0;
-
-  let inviate = 0;
-
-  const { data: subscriptions } = await supabaseAdmin
-    .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .in(
-      "dipendente_id",
-      destinatari.map((a) => a.id)
-    );
-
-  for (const subscription of subscriptions || []) {
-    const esito = await inviaPush(
-      { endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth },
-      { titolo: params.titolo, corpo: params.corpoPush, url: APP_ROUTES.BACKOFFICE_APPROVAZIONI_ASSENZE }
-    );
-    if (esito.ok) {
-      inviate += 1;
-    } else if (esito.scaduta) {
-      await supabaseAdmin.from("push_subscriptions").delete().eq("id", subscription.id);
-    }
-  }
-
-  const apiKey = process.env.RESEND_API_KEY;
-  const email = destinatari.map((a) => a.email).filter(Boolean) as string[];
-  if (apiKey && email.length > 0) {
-    try {
-      await new Resend(apiKey).emails.send({
-        from: MITTENTE,
-        to: email,
-        subject: params.oggettoMail,
-        text: [...params.testoMail, "", "Email generata automaticamente da Cantivo (cantivo.it)."].join("\n"),
-      });
-    } catch (errore) {
-      console.error("Errore mail richieste di assenza agli admin", errore);
-    }
-  }
-
-  return inviate;
-}
-
 /** Avviso immediato agli admin quando un dipendente crea una richiesta (in attesa). */
 export async function avvisaAdminNuovaRichiestaAssenza(
   supabaseAdmin: SupabaseClient,
@@ -144,6 +77,8 @@ export async function avvisaAdminNuovaRichiestaAssenza(
 
     await notificaAdminAzienda(supabaseAdmin, {
       aziendaId: richiesta.azienda_id,
+      ruoli: RUOLI_APPROVA_ASSENZE,
+      urlPush: APP_ROUTES.BACKOFFICE_APPROVAZIONI_ASSENZE,
       escludiDipendenteId: richiesta.dipendente_id,
       titolo: `${testi.NUOVA_TITOLO}: ${nome}`,
       corpoPush: descrizione,
@@ -208,6 +143,8 @@ export async function inviaPromemoriaRichiesteAssenzaInAttesa(
 
     inviate += await notificaAdminAzienda(supabaseAdmin, {
       aziendaId,
+      ruoli: RUOLI_APPROVA_ASSENZE,
+      urlPush: APP_ROUTES.BACKOFFICE_APPROVAZIONI_ASSENZE,
       titolo,
       corpoPush: righe.join(" — "),
       oggettoMail: titolo,

@@ -21,6 +21,10 @@ import {
 } from "@/services/timbrature/rilevaGiornateVuote";
 import { notificaGiornateVuoteDaClassificare } from "@/services/timbrature/notificaGiornateVuote";
 import {
+  inFinestraPromemoriaNoteSpese,
+  inviaPromemoriaNoteSpeseInAttesa,
+} from "@/services/noteSpese/promemoriaNoteSpeseInAttesa";
+import {
   inFinestraPromemoriaRichiesteAssenza,
   inviaPromemoriaRichiesteAssenzaInAttesa,
 } from "@/services/assenze/notificaRichiesteAssenza";
@@ -114,6 +118,11 @@ export async function GET(request: NextRequest) {
     promemoriaRichiesteAssenzaInviati = await inviaPromemoriaRichiesteAssenzaInAttesa(supabaseAdmin, urlSito);
   }
 
+  let promemoriaNoteSpeseInviati = 0;
+  if (inFinestraPromemoriaNoteSpese(minutiRoma)) {
+    promemoriaNoteSpeseInviati = await inviaPromemoriaNoteSpeseInAttesa(supabaseAdmin, urlSito);
+  }
+
   let riepilogoNoteSpeseInviati = 0;
   if (inFinestraRiepilogoNoteSpese(minutiRoma)) {
     riepilogoNoteSpeseInviati = await inviaRiepilogoGiornalieroNoteSpese(supabaseAdmin);
@@ -184,6 +193,7 @@ export async function GET(request: NextRequest) {
       promemoriaProposteInviati,
       promemoriaGiornateVuoteInviati,
       promemoriaRichiesteAssenzaInviati,
+      promemoriaNoteSpeseInviati,
       riepilogoNoteSpeseInviati,
     },
     { headers: NO_STORE }

@@ -59,6 +59,21 @@ export const NOTE_SPESE_CRON = {
   // giornaliero cumulativo per admin: a fine giornata lavorativa, dopo
   // che la maggior parte dei dipendenti ha già finito il turno.
   SOGLIA_MINUTI_RIEPILOGO: 19 * 60,
+  // Promemoria giornaliero delle spese ancora da approvare (dopo quelli di
+  // proposte, ferie/permessi e giornate vuote, per non arrivare insieme).
+  SOGLIA_MINUTI_PROMEMORIA_IN_ATTESA: 9 * 60 + 45,
+} as const;
+
+export const PROMEMORIA_NOTE_SPESE_TESTI = {
+  TITOLO_SINGOLARE: "Una spesa da approvare",
+  TITOLO_PLURALE: "spese da approvare",
+  INTRO_SINGOLARE:
+    "Questa spesa è ancora in attesa: finché non la approvi o la rifiuti non entra nei rimborsi.",
+  INTRO_PLURALE:
+    "Queste spese sono ancora in attesa: finché non le approvi o le rifiuti non entrano nei rimborsi.",
+  TOTALE: "Totale",
+  LINK_SINGOLARE: "Approvala o rifiutala qui",
+  LINK_PLURALE: "Approvale o rifiutale qui",
 } as const;
 
 export const NOTE_SPESE_TESTI = {
