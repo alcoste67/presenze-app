@@ -21,6 +21,10 @@ import {
 } from "@/services/timbrature/rilevaGiornateVuote";
 import { notificaGiornateVuoteDaClassificare } from "@/services/timbrature/notificaGiornateVuote";
 import {
+  inFinestraPromemoriaRichiesteAssenza,
+  inviaPromemoriaRichiesteAssenzaInAttesa,
+} from "@/services/assenze/notificaRichiesteAssenza";
+import {
   inFinestraRiepilogoNoteSpese,
   inviaRiepilogoGiornalieroNoteSpese,
 } from "@/services/noteSpese/riepilogoGiornalieroAdmin";
@@ -105,6 +109,11 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  let promemoriaRichiesteAssenzaInviati = 0;
+  if (inFinestraPromemoriaRichiesteAssenza(minutiRoma)) {
+    promemoriaRichiesteAssenzaInviati = await inviaPromemoriaRichiesteAssenzaInAttesa(supabaseAdmin, urlSito);
+  }
+
   let riepilogoNoteSpeseInviati = 0;
   if (inFinestraRiepilogoNoteSpese(minutiRoma)) {
     riepilogoNoteSpeseInviati = await inviaRiepilogoGiornalieroNoteSpese(supabaseAdmin);
@@ -174,6 +183,7 @@ export async function GET(request: NextRequest) {
       anomalieRilevate,
       promemoriaProposteInviati,
       promemoriaGiornateVuoteInviati,
+      promemoriaRichiesteAssenzaInviati,
       riepilogoNoteSpeseInviati,
     },
     { headers: NO_STORE }

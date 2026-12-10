@@ -9,6 +9,7 @@ import { RUOLI_MODIFICA_PIANIFICAZIONI } from "@/constants/pianificazioni";
 import { estraiBearerToken } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { creaRichiestaAssenza } from "@/services/assenze/creaRichiestaAssenza";
+import { avvisaAdminNuovaRichiestaAssenza } from "@/services/assenze/notificaRichiesteAssenza";
 import { loadRichiesteAssenza } from "@/services/assenze/loadRichiesteAssenza";
 import type {
   RichiestaAssenzaInput,
@@ -28,6 +29,12 @@ const STATI_VALIDI: readonly StatoRichiestaAssenza[] = [
 
 function jsonErrore(errore: string, status: number) {
   return Response.json({ errore }, { status, headers: NO_STORE });
+}
+
+function baseUrl(request: Request): string {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
+  const host = request.headers.get("host");
+  return host ? `https://${host}` : "https://cantivo.it";
 }
 
 type DipendenteChiamante = {
@@ -188,6 +195,9 @@ export async function POST(request: Request): Promise<Response> {
       input,
       supabaseClient: supabaseAdmin,
     });
+
+    // Best-effort: la richiesta è già salvata, un errore di invio non la annulla.
+    await avvisaAdminNuovaRichiestaAssenza(supabaseAdmin, id, baseUrl(request));
 
     return Response.json({ ok: true, id }, { headers: NO_STORE });
   } catch (error: unknown) {
