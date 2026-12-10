@@ -399,6 +399,34 @@ timbratura non si salva. Gli operai lavorano spesso con 4G scarso.
 
 ---
 
+## TASK 10 — Strumenti admin sulle timbrature: richieste di assenza ed eliminazione
+**Priorità: MEDIA · Complessità: MEDIA · Rischio: MEDIO (timbrature e registro)**
+
+**Perché:** il 4/11 di Picci Vittorio è stato registrato come giornata lavorata
+con "Aggiungi timbratura" mentre c'era una sua richiesta di ferie mai
+approvata. La pagina Correggi quel giorno lo nascondeva proprio per la
+richiesta, "Aggiungi timbratura" invece non controlla niente. Per rimediare è
+servito un DELETE in SQL su PROD (2026-12-10), che ha cancellato anche le righe
+del registro (`timbrature_modifiche` è `ON DELETE CASCADE`): nessuna traccia
+rimasta né dell'aggiunta né della cancellazione.
+
+**Da fare:**
+1. **Avviso sulle richieste:** "Aggiungi timbratura" e "Ha lavorato" segnalano
+   se il giorno è coperto da una richiesta di ferie/permesso/malattia (in
+   attesa o approvata) e chiedono conferma. Da decidere: avviso o blocco.
+2. **"Elimina timbratura" per l'admin:** motivo obbligatorio, stesso periodo
+   delle modifiche (mese corrente e precedente), mail al dipendente, controllo
+   della sequenza della giornata dopo l'eliminazione. Il registro deve
+   conservare la timbratura cancellata (tipo, orario, chi, quando, motivo):
+   serve una riga di registro che non dipenda dalla timbratura (copia dei dati,
+   niente `ON DELETE CASCADE`), con azione `ELIMINAZIONE`.
+3. **Richieste in attesa nei report:** il report paghe mostra "in attesa"
+   (es. "FERIE?") invece della casella vuota sui giorni coperti da una
+   richiesta non ancora approvata; la pagina Correggi elenca anche quei giorni,
+   con il link alla pagina "Approvazione ferie e permessi".
+
+---
+
 ## Promemoria aperti (aggiornato 2026-12-10)
 Cose rimandate ma decise: riprenderle prima di nuovi task.
 
@@ -434,7 +462,7 @@ Cose rimandate ma decise: riprenderle prima di nuovi task.
 9. **Pagina Correggi timbratura senza ritorno a Presenze:** in alto c'è solo
    il link Home; sulla PWA iPhone non c'è il tasto indietro. Aggiungere un
    link "Report presenze" (una riga).
-10. **Part-time a forfait 4h e giornate vuote:** la pagina Correggi non le
-    mostra (regola voluta: un part-time non lavora per forza tutti i giorni),
-    quindi per loro l'admin usa solo "Aggiungi timbratura". Valutare se
-    mostrarle all'admin, senza promemoria automatici.
+10. **Dipendenti pagati a forfait con compenso (es. Costenaro Andrea):**
+    chiedere al consulente se le loro presenze vanno comunque registrate nel
+    Libro Unico del Lavoro (dipendente sì, socio/collaboratore no). Se non
+    servono: escluderli dalle anomalie e dai promemoria delle giornate vuote.
