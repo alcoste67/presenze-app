@@ -9,6 +9,8 @@ export type StatoGiornataDipendente = {
   statoAttuale: StatoLavoratore;
   haEntrataOggi: boolean;
   haUscitaOggi: boolean;
+  // Orario dell'ultima timbratura in assoluto (es. inizio della pausa in corso).
+  ultimaTimbraturaIl: string | null;
 };
 
 function getDataSuccessiva(dataYYYYMMDD: string): string {
@@ -28,7 +30,7 @@ export async function caricaStatoGiornata(
   // ancora timbrato), non solo quelle di oggi.
   const { data: ultima, error: erroreUltima } = await supabaseClient
     .from("timbrature")
-    .select("tipo")
+    .select("tipo, created_at")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -61,5 +63,6 @@ export async function caricaStatoGiornata(
     statoAttuale: calcolaStatoDaUltimaTimbratura(ultima?.tipo),
     haEntrataOggi: timbratureOggi.some((t) => t.tipo === TIMBRATURE.ENTRATA),
     haUscitaOggi: timbratureOggi.some((t) => t.tipo === TIMBRATURE.USCITA),
+    ultimaTimbraturaIl: (ultima?.created_at as string | undefined) ?? null,
   };
 }

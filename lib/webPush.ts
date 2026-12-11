@@ -28,7 +28,14 @@ export type PushSubscriptionRecord = {
 /** true se l'invio è riuscito, false se la subscription non è più valida (410/404: va eliminata) */
 export async function inviaPush(
   subscription: PushSubscriptionRecord,
-  payload: { titolo: string; corpo: string; url?: string }
+  payload: {
+    titolo: string;
+    corpo: string;
+    url?: string;
+    // Notifica che resta sullo schermo e sostituisce la precedente con lo stesso tag.
+    tag?: string;
+    insistente?: boolean;
+  }
 ): Promise<{ ok: true } | { ok: false; scaduta: boolean }> {
   assicuraConfigurazione();
 
@@ -42,6 +49,8 @@ export async function inviaPush(
         title: payload.titolo,
         body: payload.corpo,
         url: payload.url || "/",
+        tag: payload.tag,
+        insistente: payload.insistente === true,
       })
     );
     return { ok: true };

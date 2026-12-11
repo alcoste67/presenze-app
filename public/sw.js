@@ -15,6 +15,12 @@ self.addEventListener("push", (event) => {
       icon: "/cantivo-logo.png",
       badge: "/cantivo-logo.png",
       data: { url: dati.url },
+      // Promemoria che insistono (pausa lunga, uscita serale): stesso tag =
+      // sostituisce la precedente invece di accumularsi; renotify la fa
+      // suonare di nuovo; requireInteraction la tiene sullo schermo dove il
+      // sistema lo consente (su iPhone finisce comunque nel Centro notifiche).
+      ...(dati.tag ? { tag: dati.tag, renotify: true } : {}),
+      ...(dati.insistente ? { requireInteraction: true } : {}),
     })
   );
 });

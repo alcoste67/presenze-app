@@ -11,6 +11,14 @@ export const CORREZIONI_TIMBRATURE = {
   CODICE_USCITA_MAX_TENTATIVI: 5,
   CODICE_USCITA_MAX_RICHIESTE: 3,
   CODICE_USCITA_FINESTRA_RICHIESTE_MINUTI: 10,
+  // Push che insistono (ogni 15 minuti, a ogni giro del cron) finché il
+  // dipendente non timbra: pausa oltre un'ora, uscita non timbrata la sera.
+  PAUSA_INSISTENTE_DOPO_MINUTI: 60,
+  USCITA_INSISTENTE_DA_MINUTI: 18 * 60,
+  USCITA_INSISTENTE_FINO_MINUTI: 20 * 60,
+  // Stesso tag = la notifica nuova sostituisce la precedente, senza accumularsi.
+  TAG_PUSH_PAUSA: "cantivo-pausa",
+  TAG_PUSH_USCITA: "cantivo-uscita",
 } as const;
 
 export const CORREZIONI_TIMBRATURE_TESTI = {
@@ -23,6 +31,10 @@ export const CORREZIONI_TIMBRATURE_TESTI = {
     PAUSA_CORPO: "Non risulta ancora una pausa pranzo registrata oggi.",
     RIENTRO_TITOLO: "Ti sei ricordato di timbrare il rientro?",
     RIENTRO_CORPO: "Non risulta ancora un rientro dalla pausa registrato oggi.",
+    PAUSA_LUNGA_TITOLO: "Sei ancora in pausa?",
+    PAUSA_LUNGA_CORPO: "La pausa dura da più di un'ora. Se hai ripreso a lavorare, premi Fine pausa.",
+    USCITA_SERALE_TITOLO: "Stai ancora lavorando?",
+    USCITA_SERALE_CORPO: "Se hai finito, timbra l'uscita.",
   },
   BANNER: {
     ENTRATA_TITOLO: "Non risulta ancora un'entrata oggi",

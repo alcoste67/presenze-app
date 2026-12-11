@@ -100,6 +100,7 @@ import { MODULI_BACKOFFICE } from "@/constants/moduliBackoffice";
 import { fetchBloccoGiornoPrecedente } from "@/services/timbrature/fetchBloccoGiornoPrecedente";
 import { chiudiTurnoPrecedenteClient } from "@/services/timbrature/chiudiTurnoPrecedenteClient";
 import { dichiaraFinePausaClient } from "@/services/timbrature/dichiaraFinePausaClient";
+import { chiudiNotifichePromemoria } from "@/lib/notifichePromemoria";
 import { SceltaFinePausa } from "@/components/timbrature/SceltaFinePausa";
 import { correggiTimbratura } from "@/services/timbrature/correggiTimbratura";
 import { BLOCCO_GIORNO_PRECEDENTE_TESTI } from "@/constants/bloccoGiornoPrecedente";
@@ -454,6 +455,18 @@ export default function HomePage() {
 
   const cantiereCorrentiNome =
     cantieri.find((c) => c.id === ultimaTimbratura?.cantiere_id)?.nome ?? null;
+
+  // Cambiando stato (es. fine pausa, uscita) si chiude la notifica che
+  // insisteva su quello precedente. Solo sui cambi visti in questa sessione:
+  // al primo caricamento lo stato "passa" da FUORI a quello vero.
+  const statoPrecedenteRef = useRef(statoAttuale);
+  useEffect(() => {
+    const precedente = statoPrecedenteRef.current;
+    statoPrecedenteRef.current = statoAttuale;
+    if (precedente !== statoAttuale && ultimaTimbratura) {
+      void chiudiNotifichePromemoria(precedente);
+    }
+  }, [statoAttuale, ultimaTimbratura]);
 
   // "Riprendo su un altro cantiere" (cambio cantiere): solo se il turno è su
   // un cantiere; la destinazione è quella scelta nell'elenco della card.

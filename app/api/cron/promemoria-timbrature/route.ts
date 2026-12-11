@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import { HTTP_STATUS } from "@/constants/api";
-import { CORREZIONI_TIMBRATURE_TESTI } from "@/constants/correzioniTimbrature";
+import { CORREZIONI_TIMBRATURE, CORREZIONI_TIMBRATURE_TESTI } from "@/constants/correzioniTimbrature";
 import { STATI } from "@/constants/stati";
 import { inviaPush } from "@/lib/webPush";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -9,6 +9,10 @@ import { dataRomaOggi, giornoLavorativoRoma, minutiRomaAttuali } from "@/lib/tim
 import { haAssenzaGiornataIntera } from "@/services/assenze/haAssenzaGiornataIntera";
 import { caricaStatoGiornata } from "@/services/timbrature/statoGiornataDipendente";
 import { valutaPromemoriaPush, type TipoPromemoriaPush } from "@/services/timbrature/valutaPromemoriaPush";
+import {
+  valutaPromemoriaInsistente,
+  type TipoPromemoriaInsistente,
+} from "@/services/timbrature/valutaPromemoriaInsistente";
 import { rilevaAnomaliaTurnoAperto } from "@/services/timbrature/rilevaAnomaliaTurnoAperto";
 import { notificaAnomaliaTurnoAperto } from "@/services/timbrature/notificaAnomaliaTurnoAperto";
 import {
@@ -64,6 +68,19 @@ const TESTI_PER_TIPO: Record<TipoPromemoriaPush, { titolo: string; corpo: string
   USCITA: {
     titolo: CORREZIONI_TIMBRATURE_TESTI.PUSH.USCITA_TITOLO,
     corpo: CORREZIONI_TIMBRATURE_TESTI.PUSH.USCITA_CORPO,
+  },
+};
+
+const TESTI_INSISTENTI: Record<TipoPromemoriaInsistente, { titolo: string; corpo: string; tag: string }> = {
+  PAUSA_LUNGA: {
+    titolo: CORREZIONI_TIMBRATURE_TESTI.PUSH.PAUSA_LUNGA_TITOLO,
+    corpo: CORREZIONI_TIMBRATURE_TESTI.PUSH.PAUSA_LUNGA_CORPO,
+    tag: CORREZIONI_TIMBRATURE.TAG_PUSH_PAUSA,
+  },
+  USCITA_SERALE: {
+    titolo: CORREZIONI_TIMBRATURE_TESTI.PUSH.USCITA_SERALE_TITOLO,
+    corpo: CORREZIONI_TIMBRATURE_TESTI.PUSH.USCITA_SERALE_CORPO,
+    tag: CORREZIONI_TIMBRATURE.TAG_PUSH_USCITA,
   },
 };
 
@@ -140,19 +157,27 @@ export async function GET(request: NextRequest) {
     });
     if (inFerieOggi) continue;
 
+    // Promemoria singolo a orario fisso (8:00, 12:45, 13:45, 17:00); se in
+    // questo giro non ce n'è uno, quello che insiste (pausa oltre un'ora,
+    // uscita tra le 18 e le 20), ripetuto a ogni giro finché non timbra.
     const promemoria = valutaPromemoriaPush(minutiRoma, stato);
-    if (promemoria) {
+    const insistente = promemoria ? null : valutaPromemoriaInsistente(minutiRoma, stato);
+    const payload = promemoria
+      ? { ...TESTI_PER_TIPO[promemoria], url: "/" }
+      : insistente
+        ? { ...TESTI_INSISTENTI[insistente], url: "/", insistente: true }
+        : null;
+
+    if (payload) {
       const { data: subscriptions } = await supabaseAdmin
         .from("push_subscriptions")
         .select("id, endpoint, p256dh, auth")
         .eq("dipendente_id", dipendente.id);
 
-      const testo = TESTI_PER_TIPO[promemoria];
-
       for (const subscription of subscriptions || []) {
         const esito = await inviaPush(
           { endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth: subscription.auth },
-          { titolo: testo.titolo, corpo: testo.corpo, url: "/" }
+          payload
         );
 
         if (esito.ok) {

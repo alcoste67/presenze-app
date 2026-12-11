@@ -1,10 +1,14 @@
 name: Promemoria timbrature
 
 # Avvisa via push chi non ha ancora timbrato entrata (8:00), pausa pranzo
-# (12:45), rientro dalla pausa (13:45) o uscita (17:00).
+# (12:45), rientro dalla pausa (13:45) o uscita (17:00); poi, ogni 15
+# minuti finché non timbra, chi è in pausa da più di un'ora e chi è ancora
+# dentro tra le 18:00 e le 20:00 (ora italiana).
 #
-# La schedulazione vera è su un cron esterno (cron-job.org, ogni 15 minuti
-# 06:00-16:00 UTC lun-ven) che chiama /api/cron/promemoria-timbrature
+# La schedulazione vera è su un cron esterno (cron-job.org, "*/15 6-20 * * 1-5":
+# ogni 15 minuti dalle 6 alle 20:45, lun-ven; la route decide in base
+# all'ora italiana, i giri fuori dalle finestre non mandano niente) che chiama
+# /api/cron/promemoria-timbrature
 # direttamente: lo `schedule` di GitHub Actions su questo account arriva
 # sistematicamente con 4-7 ore di ritardo (verificato sul keep-alive),
 # inutilizzabile per orari precisi. Questo workflow resta solo per lanci
