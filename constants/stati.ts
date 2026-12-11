@@ -70,6 +70,9 @@ export const TIMBRATURE_TESTI = {
   },
   ERRORI: {
     GENERICO: "Errore timbratura",
+    // Rifiuto della regola di sequenza nel database (es. doppio tocco).
+    SEQUENZA_NON_VALIDA:
+      "Timbratura non registrata: non rispetta la sequenza entrata → pausa → fine pausa → uscita. Ricarica la pagina e riprova.",
     DESTINAZIONE_OBBLIGATORIA:
       "Seleziona un cantiere oppure un'attività",
     DESTINAZIONE_ESCLUSIVA:

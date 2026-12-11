@@ -314,7 +314,15 @@ la lista dei cantieri più vicini.
 ---
 
 ## TASK 8 — Sequenza timbrature rigida (entrata → pausa → fine pausa → uscita)
-**Priorità: ALTA (prossimo task) · Complessità: MEDIA · Rischio: MEDIO (timbrature in produzione)**
+**Stato: FATTO (2026-12-11)** — passi B, C, D ed E sotto; resta aperto il punto 6.
+- B: chiusura del turno del giorno prima rimasto in pausa con fine pausa
+  dichiarata (migration `20261210000002`, `registra_rientro_dichiarato`).
+- C: in pausa un solo bottone "Fine pausa" con tre scelte (adesso, su un
+  altro cantiere, "ho ripreso prima" con dichiarazione).
+- D: push che insistono ogni 15 minuti (pausa oltre un'ora; ancora dentro
+  tra le 18:00 e le 20:00). Cron esterno "*/15 6-20 * * 1-5".
+- E: regola nel database su ogni nuova timbratura (migration
+  `20261211000000`, trigger `trg_zz_verifica_sequenza_timbratura`).
 
 **Perché:** report paghe di novembre 2026 con "Anomalia timbrature": un'uscita
 timbrata mentre il dipendente era in pausa (passata dalla chiusura del turno
@@ -420,7 +428,11 @@ rimasta né dell'aggiunta né della cancellazione.
    conservare la timbratura cancellata (tipo, orario, chi, quando, motivo):
    serve una riga di registro che non dipenda dalla timbratura (copia dei dati,
    niente `ON DELETE CASCADE`), con azione `ELIMINAZIONE`.
-3. **Richieste in attesa nei report:** il report paghe mostra "in attesa"
+3. **Pausa dimenticata in una giornata completa:** con "Aggiungi timbratura"
+   l'admin non può inserire inizio e fine pausa in una giornata già
+   entrata → uscita, perché una alla volta sono sempre fuori sequenza. Serve
+   un'aggiunta "pausa completa" (PAUSA + RIENTRO nella stessa operazione).
+4. **Richieste in attesa nei report:** il report paghe mostra "in attesa"
    (es. "FERIE?") invece della casella vuota sui giorni coperti da una
    richiesta non ancora approvata; la pagina Correggi elenca anche quei giorni,
    con il link alla pagina "Approvazione ferie e permessi".

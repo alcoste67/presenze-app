@@ -163,6 +163,11 @@ export async function creaTimbratura({
     .single();
 
   if (error) {
+    // Il database controlla la sequenza anche lui (stessa regola, giorno
+    // per giorno): succede se lo stato sul telefono non era aggiornato.
+    if (error.message?.includes("CANTIVO_SEQUENZA_NON_VALIDA")) {
+      throw new Error(TIMBRATURE_TESTI.ERRORI.SEQUENZA_NON_VALIDA);
+    }
     throw error;
   }
 
