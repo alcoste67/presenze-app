@@ -26,7 +26,6 @@ import {
   History,
   Pause,
   Receipt,
-  Repeat,
   Sun,
   Users,
 } from "lucide-react";
@@ -100,6 +99,8 @@ import { fetchModuliAbilitati } from "@/services/moduliBackoffice/fetchModuliAbi
 import { MODULI_BACKOFFICE } from "@/constants/moduliBackoffice";
 import { fetchBloccoGiornoPrecedente } from "@/services/timbrature/fetchBloccoGiornoPrecedente";
 import { chiudiTurnoPrecedenteClient } from "@/services/timbrature/chiudiTurnoPrecedenteClient";
+import { dichiaraFinePausaClient } from "@/services/timbrature/dichiaraFinePausaClient";
+import { SceltaFinePausa } from "@/components/timbrature/SceltaFinePausa";
 import { correggiTimbratura } from "@/services/timbrature/correggiTimbratura";
 import { BLOCCO_GIORNO_PRECEDENTE_TESTI } from "@/constants/bloccoGiornoPrecedente";
 import { BloccoGiornoPrecedente, type ChiusuraTurnoInput } from "@/components/timbrature/BloccoGiornoPrecedente";
@@ -402,6 +403,7 @@ export default function HomePage() {
   // un'uscita normale) e per datare correttamente km/macchinari.
   const [correzioneTurnoOrario, setCorrezioneTurnoOrario] = useState<ChiusuraTurnoInput | null>(null);
   const [chiusuraTurnoInCorso, setChiusuraTurnoInCorso] = useState(false);
+  const [sceltaFinePausaAperta, setSceltaFinePausaAperta] = useState(false);
   // Orario scelto correggendo un'uscita di oggi (banner "non risulta
   // ancora un'uscita oggi"): stessa idea di correzioneTurnoOrario ma per
   // il giorno corrente, serve solo l'ora.
@@ -452,6 +454,19 @@ export default function HomePage() {
 
   const cantiereCorrentiNome =
     cantieri.find((c) => c.id === ultimaTimbratura?.cantiere_id)?.nome ?? null;
+
+  // "Riprendo su un altro cantiere" (cambio cantiere): solo se il turno è su
+  // un cantiere; la destinazione è quella scelta nell'elenco della card.
+  const destinazioneCambio =
+    attivitaTipo === ATTIVITA.CANTIERE_NUOVO
+      ? CORREZIONI_TIMBRATURE_TESTI.FINE_PAUSA.ALTRO_CANTIERE_NUOVO
+      : cantiereId && cantiereId !== ultimaTimbratura?.cantiere_id
+        ? cantieri.find((c) => c.id === cantiereId)?.nome ?? null
+        : null;
+  const cambioCantiereFinePausa =
+    ultimaTimbratura?.cantiere_id && !ultimaTimbratura.attivita_tipo
+      ? { destinazione: destinazioneCambio }
+      : null;
 
   // Promemoria/correzione: entrata mancante dopo le 8, uscita mancante dopo
   // le 17 (guardrail rivalidati comunque lato server, vedi /api/timbrature/correzione)
@@ -1218,6 +1233,15 @@ export default function HomePage() {
   // macchinari, foto, km) quando il turno era su un cantiere. Se era su
   // una semplice attività (niente lavorazioni possibili) chiude subito,
   // ma propone comunque il popup km sulla data corretta.
+  // Fine pausa dimenticata: orario dichiarato con la dichiarazione di
+  // sicurezza (gli errori li mostra SceltaFinePausa).
+  const handleFinePausaDichiarata = async (ora: string) => {
+    await dichiaraFinePausaClient(ora);
+    toast.success(CORREZIONI_TIMBRATURE_TESTI.FINE_PAUSA.REGISTRATA);
+    setSceltaFinePausaAperta(false);
+    await refreshUltimaTimbratura(user?.id || null);
+  };
+
   const handleChiudiTurnoPrecedente = async (chiusura: ChiusuraTurnoInput) => {
     const { data } = chiusura;
     const cantiereTurno = ultimaTimbratura?.cantiere_id || null;
@@ -2445,24 +2469,31 @@ export default function HomePage() {
               </>
             )}
 
+            {/* In pausa: un solo bottone, "Fine pausa", con tre scelte */}
             {statoAttuale === STATI.IN_PAUSA && (
               <>
                 <TimbratureButton
                   label={TIMBRATURE_TESTI.AZIONI.RIENTRO}
                   sub={TIMBRATURE_TESTI.AZIONI_DESCRIZIONI.RIENTRO}
                   loading={loadingTimbratura}
-                  onClick={() => handleTimbraturaPage(TIMBRATURE.RIENTRO)}
+                  onClick={() => setSceltaFinePausaAperta((aperta) => !aperta)}
                 />
-                <TimbratureButton
-                  label={TIMBRATURE_TESTI.AZIONI.CAMBIO_CANTIERE}
-                  sub={TIMBRATURE_TESTI.AZIONI_DESCRIZIONI.CAMBIO_CANTIERE}
-                  variant="secondary"
-                  icon={<Repeat className="h-4 w-4" />}
-                  loading={loadingTimbratura}
-                  onClick={() =>
-                    handleTimbraturaPage(TIMBRATURE.CAMBIO_CANTIERE)
-                  }
-                />
+                {sceltaFinePausaAperta && ultimaTimbratura && (
+                  <SceltaFinePausa
+                    pausaDalle={ultimaTimbratura.created_at}
+                    loading={loadingTimbratura}
+                    cambioCantiere={cambioCantiereFinePausa}
+                    onRiprendoAdesso={() => {
+                      setSceltaFinePausaAperta(false);
+                      void handleTimbraturaPage(TIMBRATURE.RIENTRO);
+                    }}
+                    onCambioCantiere={() => {
+                      setSceltaFinePausaAperta(false);
+                      void handleTimbraturaPage(TIMBRATURE.CAMBIO_CANTIERE);
+                    }}
+                    onDichiarata={handleFinePausaDichiarata}
+                  />
+                )}
               </>
             )}
           </div>

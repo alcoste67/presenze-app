@@ -71,6 +71,8 @@ export const API_ROUTES = {
     "/api/timbrature/modifica-orario",
   TIMBRATURE_AGGIUNGI:
     "/api/timbrature/aggiungi",
+  TIMBRATURE_FINE_PAUSA_DICHIARATA:
+    "/api/timbrature/fine-pausa-dichiarata",
   TIMBRATURE_NOTIFICA_ADMIN:
     "/api/timbrature/notifica-admin",
   PIANIFICAZIONI:
