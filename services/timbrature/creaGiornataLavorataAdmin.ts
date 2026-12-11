@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { API_HEADERS, API_ROUTES } from "@/constants/api";
 import { ASSENZE_TESTI } from "@/constants/assenze";
-import { getMessaggioErroreApi } from "@/lib/errors";
+import { ConfermaRichiestaError, getMessaggioErroreApi, richiedeConferma } from "@/lib/errors";
 
 export async function creaGiornataLavorataAdmin({
   dipendenteId,
@@ -12,6 +12,7 @@ export async function creaGiornataLavorataAdmin({
   oraUscita,
   cantiereId,
   attivitaTipo,
+  confermaRichiesta,
 }: {
   dipendenteId: string;
   data: string;
@@ -22,6 +23,8 @@ export async function creaGiornataLavorataAdmin({
   oraUscita: string;
   cantiereId: string | null;
   attivitaTipo: string | null;
+  // Giorno coperto da una richiesta di assenza: l'admin ha confermato.
+  confermaRichiesta?: boolean;
 }): Promise<void> {
   const { data: sessione, error } = await supabase.auth.getSession();
   if (error) throw error;
@@ -44,12 +47,16 @@ export async function creaGiornataLavorataAdmin({
       oraUscita,
       cantiereId,
       attivitaTipo,
+      confermaRichiesta,
     }),
   });
 
   const payload = await risposta.json().catch(() => null);
 
   if (!risposta.ok) {
+    if (richiedeConferma(payload)) {
+      throw new ConfermaRichiestaError(getMessaggioErroreApi(payload, ASSENZE_TESTI.ERRORI.SALVATAGGIO));
+    }
     throw new Error(getMessaggioErroreApi(payload, ASSENZE_TESTI.ERRORI.SALVATAGGIO));
   }
 }

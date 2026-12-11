@@ -10,6 +10,10 @@ import { TIMBRATURE } from "@/constants/stati";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { romaLocalToUtc } from "@/lib/timezoneRoma";
 import { isRecord } from "@/lib/typeGuards";
+import {
+  messaggioConfermaRichiesta,
+  trovaRichiestaAssenzaSulGiorno,
+} from "@/services/assenze/richiestaAssenzaSulGiorno";
 import { autenticaAdminRichiesta } from "@/services/timbrature/autenticaAdminRichiesta";
 import {
   avvisaDipendenteTimbratura,
@@ -81,6 +85,23 @@ export async function POST(request: NextRequest): Promise<Response> {
   const orario = romaLocalToUtc(body.data, body.ora);
   if (Number.isNaN(orario.getTime())) {
     return jsonErrore(testi.DATI_NON_VALIDI, HTTP_STATUS.BAD_REQUEST);
+  }
+
+  // Giorno coperto da ferie/permesso/malattia: si registra solo dopo una
+  // conferma esplicita dell'admin (un permesso di poche ore e il lavoro nel
+  // resto della giornata possono convivere).
+  if (body.confermaRichiesta !== true) {
+    const richiesta = await trovaRichiestaAssenzaSulGiorno(supabaseAdmin, {
+      aziendaId: admin.azienda_id,
+      dipendenteId: dipendente.id,
+      data: body.data,
+    });
+    if (richiesta) {
+      return Response.json(
+        { errore: messaggioConfermaRichiesta(body.data, richiesta), richiestaDaConfermare: true },
+        { status: HTTP_STATUS.CONFLICT, headers: NO_STORE }
+      );
+    }
   }
 
   // Controlli (ruolo, periodo, sequenza) e registro avvengono nel database,

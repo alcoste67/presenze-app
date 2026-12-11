@@ -76,6 +76,7 @@ export const AGGIUNTE_TIMBRATURE_TESTI = {
     SALVA: "Aggiungi",
     ANNULLA: "Annulla",
     SALVATA: "Timbratura aggiunta",
+    REGISTRA_COMUNQUE: "Registra comunque",
   },
   ERRORI: {
     DIPENDENTE_OBBLIGATORIO: "Seleziona il dipendente",

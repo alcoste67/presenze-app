@@ -37,3 +37,11 @@ export function getMessaggioErroreApi(
   if (typeof p.message === 'string') return p.message
   return fallback
 }
+
+/** L'API chiede una conferma esplicita (es. giorno coperto da una richiesta di assenza). */
+export class ConfermaRichiestaError extends Error {}
+
+/** true se la risposta d'errore dell'API chiede una conferma esplicita. */
+export function richiedeConferma(payload: unknown): boolean {
+  return isRecord(payload) && (payload as Record<string, unknown>).richiestaDaConfermare === true
+}

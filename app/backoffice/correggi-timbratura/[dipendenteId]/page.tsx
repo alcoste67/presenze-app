@@ -9,11 +9,11 @@ import { APP_ROUTES } from "@/constants/routes";
 import { RUOLI_DIPENDENTE } from "@/constants/ruoliDipendente";
 import { ANOMALIE_TIMBRATURE_TESTI } from "@/constants/anomalieTimbrature";
 import { ASSENZE_TESTI, LABEL_TIPO_ASSENZA, TIPO_ASSENZA } from "@/constants/assenze";
-import { MODIFICHE_TIMBRATURE_TESTI } from "@/constants/modificheTimbrature";
+import { AGGIUNTE_TIMBRATURE_TESTI, MODIFICHE_TIMBRATURE_TESTI } from "@/constants/modificheTimbrature";
 import { TIPO_CONTEGGIO_ORE } from "@/constants/tipoConteggioOre";
 import { supabase } from "@/lib/supabase";
 import { dataRomaDi, dataRomaOggi } from "@/lib/timezoneRoma";
-import { getMessaggioErrore } from "@/lib/errors";
+import { ConfermaRichiestaError, getMessaggioErrore } from "@/lib/errors";
 import { loadDipendenteByUserId } from "@/services/dipendenti/loadDipendenteByUserId";
 import { loadCantieri } from "@/services/cantieri/loadCantieri";
 import { caricaTurnoAperto } from "@/services/timbrature/caricaTurnoAperto";
@@ -116,6 +116,8 @@ export default function CorreggiTimbraturaPage() {
   const [oraFinePausaLavorata, setOraFinePausaLavorata] = useState("13:00");
   const [oraUscitaLavorata, setOraUscitaLavorata] = useState("17:00");
   const [invioGiornataLavorataInCorso, setInvioGiornataLavorataInCorso] = useState(false);
+  // Giorno coperto da una richiesta di assenza: messaggio da confermare.
+  const [richiestaLavorataDaConfermare, setRichiestaLavorataDaConfermare] = useState<string | null>(null);
 
   const [dataInizioMalattia, setDataInizioMalattia] = useState(dataRomaOggi());
   const [dataFineMalattia, setDataFineMalattia] = useState(dataRomaOggi());
@@ -184,6 +186,7 @@ export default function CorreggiTimbraturaPage() {
   };
 
   const apriRigaGiornoVuoto = (data: string) => {
+    setRichiestaLavorataDaConfermare(null);
     setModalitaGiornataVuota("ASSENZA");
     setTipoGiornataVuota(TIPO_ASSENZA.FERIE);
     setNotaGiornataVuota("");
@@ -261,7 +264,7 @@ export default function CorreggiTimbraturaPage() {
     }
   };
 
-  const handleCreaGiornataLavorata = async (data: string) => {
+  const handleCreaGiornataLavorata = async (data: string, confermaRichiesta = false) => {
     const orari = conPausaLavorata
       ? [oraIngressoLavorata, oraInizioPausaLavorata, oraFinePausaLavorata, oraUscitaLavorata]
       : [oraIngressoLavorata, oraUscitaLavorata];
@@ -290,11 +293,17 @@ export default function CorreggiTimbraturaPage() {
         oraUscita: oraUscitaLavorata,
         cantiereId: cantiereIdLavorata || null,
         attivitaTipo: attivitaTipoLavorata || null,
+        confermaRichiesta,
       });
+      setRichiestaLavorataDaConfermare(null);
       setGiornateVuote((precedente) => precedente.filter((g) => g !== data));
       setRigaAperta(null);
       toast.success("Giornata registrata");
     } catch (error: unknown) {
+      if (error instanceof ConfermaRichiestaError) {
+        setRichiestaLavorataDaConfermare(error.message);
+        return;
+      }
       toast.error(getMessaggioErrore(error, ASSENZE_TESTI.ERRORI.SALVATAGGIO));
     } finally {
       setInvioGiornataLavorataInCorso(false);
@@ -632,14 +641,38 @@ export default function CorreggiTimbraturaPage() {
                                 disabled={invioGiornataLavorataInCorso}
                               />
                             </div>
-                            <Button
-                              className="mt-3 w-full"
-                              size="sm"
-                              loading={invioGiornataLavorataInCorso}
-                              onClick={() => void handleCreaGiornataLavorata(data)}
-                            >
-                              Registra giornata lavorata
-                            </Button>
+                            {richiestaLavorataDaConfermare ? (
+                              <div className="mt-3 rounded-md border border-warning-500/40 bg-warning-50 p-3">
+                                <p className="text-sm text-text-primary">{richiestaLavorataDaConfermare}</p>
+                                <div className="mt-3 flex gap-2">
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={invioGiornataLavorataInCorso}
+                                    onClick={() => setRichiestaLavorataDaConfermare(null)}
+                                  >
+                                    {AGGIUNTE_TIMBRATURE_TESTI.DIALOG.ANNULLA}
+                                  </Button>
+                                  <Button
+                                    className="flex-1"
+                                    size="sm"
+                                    loading={invioGiornataLavorataInCorso}
+                                    onClick={() => void handleCreaGiornataLavorata(data, true)}
+                                  >
+                                    {AGGIUNTE_TIMBRATURE_TESTI.DIALOG.REGISTRA_COMUNQUE}
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <Button
+                                className="mt-3 w-full"
+                                size="sm"
+                                loading={invioGiornataLavorataInCorso}
+                                onClick={() => void handleCreaGiornataLavorata(data)}
+                              >
+                                Registra giornata lavorata
+                              </Button>
+                            )}
                           </div>
                         )}
                       </div>

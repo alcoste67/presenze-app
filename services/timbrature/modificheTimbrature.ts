@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { API_HEADERS, API_ROUTES } from "@/constants/api";
-import { getMessaggioErroreApi } from "@/lib/errors";
+import { ConfermaRichiestaError, getMessaggioErroreApi, richiedeConferma } from "@/lib/errors";
 import { isRecord } from "@/lib/typeGuards";
 import { MODIFICHE_TIMBRATURE_TESTI } from "@/constants/modificheTimbrature";
 import type { EntrataDichiarata, TipoTimbraturaAggiungibile } from "@/types/modificheTimbrature";
@@ -24,6 +24,9 @@ async function chiamaApi(url: string, init: { method: "GET" | "POST"; body?: unk
 
   const payload = await risposta.json().catch(() => null);
   if (!risposta.ok) {
+    if (richiedeConferma(payload)) {
+      throw new ConfermaRichiestaError(getMessaggioErroreApi(payload, fallback));
+    }
     throw new Error(getMessaggioErroreApi(payload, fallback));
   }
   return payload;
@@ -65,6 +68,8 @@ export async function aggiungiTimbraturaAdmin(params: {
   data: string;
   ora: string;
   motivo: string;
+  // Giorno coperto da una richiesta di assenza: l'admin ha confermato.
+  confermaRichiesta?: boolean;
 }): Promise<void> {
   await chiamaApi(
     API_ROUTES.TIMBRATURE_AGGIUNGI,

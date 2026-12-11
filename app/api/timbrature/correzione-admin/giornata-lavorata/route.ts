@@ -8,6 +8,10 @@ import { TIMBRATURE_TESTI } from "@/constants/stati";
 import { isRecord } from "@/lib/typeGuards";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { romaLocalToUtc } from "@/lib/timezoneRoma";
+import {
+  messaggioConfermaRichiesta,
+  trovaRichiestaAssenzaSulGiorno,
+} from "@/services/assenze/richiestaAssenzaSulGiorno";
 import { autenticaAdminRichiesta } from "@/services/timbrature/autenticaAdminRichiesta";
 import { validaDestinazioneTimbratura } from "@/services/timbrature/validaDestinazioneTimbratura";
 import type { TipoAttivita } from "@/types/attivita";
@@ -98,6 +102,21 @@ export async function POST(request: NextRequest): Promise<Response> {
       .maybeSingle();
     if (!dipendente) {
       return jsonErrore(ERRORI_TIMBRATURE_ADMIN_DB.CANTIVO_DIPENDENTE_NON_TROVATO, HTTP_STATUS.NOT_FOUND);
+    }
+
+    // Giorno coperto da ferie/permesso/malattia: serve la conferma esplicita.
+    if (body.confermaRichiesta !== true) {
+      const richiesta = await trovaRichiestaAssenzaSulGiorno(supabaseAdmin, {
+        aziendaId: admin.azienda_id,
+        dipendenteId: dipendente.id,
+        data: body.data,
+      });
+      if (richiesta) {
+        return Response.json(
+          { errore: messaggioConfermaRichiesta(body.data, richiesta), richiestaDaConfermare: true },
+          { status: HTTP_STATUS.CONFLICT, headers: NO_STORE }
+        );
+      }
     }
 
     const utc = (ora: string | null) => (ora ? romaLocalToUtc(body.data as string, ora).toISOString() : null);

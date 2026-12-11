@@ -10,7 +10,7 @@ import {
 } from "@/constants/modificheTimbrature";
 import { TIMBRATURE } from "@/constants/stati";
 import { dataRomaOggi, inizioPeriodoModificabile } from "@/lib/timezoneRoma";
-import { getMessaggioErrore } from "@/lib/errors";
+import { ConfermaRichiestaError, getMessaggioErrore } from "@/lib/errors";
 import { aggiungiTimbraturaAdmin } from "@/services/timbrature/modificheTimbrature";
 import type { TipoTimbraturaAggiungibile } from "@/types/modificheTimbrature";
 import { Button } from "@/components/ui/Button";
@@ -45,6 +45,8 @@ export function AggiungiTimbraturaDialog({ dipendenti, dipendenteIdIniziale, onC
   const [ora, setOra] = useState("");
   const [motivo, setMotivo] = useState("");
   const [invioInCorso, setInvioInCorso] = useState(false);
+  // Giorno coperto da una richiesta di assenza: messaggio da confermare.
+  const [richiestaDaConfermare, setRichiestaDaConfermare] = useState<string | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -56,7 +58,7 @@ export function AggiungiTimbraturaDialog({ dipendenti, dipendenteIdIniziale, onC
 
   const motivoValido = motivo.trim().length >= MODIFICHE_TIMBRATURE.MOTIVO_MIN_CARATTERI;
 
-  const handleSalva = async () => {
+  const handleSalva = async (confermaRichiesta = false) => {
     if (!dipendenteId) {
       toast.error(AGGIUNTE_TIMBRATURE_TESTI.ERRORI.DIPENDENTE_OBBLIGATORIO);
       return;
@@ -67,10 +69,14 @@ export function AggiungiTimbraturaDialog({ dipendenti, dipendenteIdIniziale, onC
     }
     try {
       setInvioInCorso(true);
-      await aggiungiTimbraturaAdmin({ dipendenteId, tipo, data, ora, motivo: motivo.trim() });
+      await aggiungiTimbraturaAdmin({ dipendenteId, tipo, data, ora, motivo: motivo.trim(), confermaRichiesta });
       toast.success(TESTI.SALVATA);
       onSalvata();
     } catch (error: unknown) {
+      if (error instanceof ConfermaRichiestaError) {
+        setRichiestaDaConfermare(error.message);
+        return;
+      }
       toast.error(getMessaggioErrore(error, MODIFICHE_TIMBRATURE_TESTI.ERRORI.GENERICO));
     } finally {
       setInvioInCorso(false);
@@ -97,7 +103,10 @@ export function AggiungiTimbraturaDialog({ dipendenti, dipendenteIdIniziale, onC
           <Select
             label={TESTI.DIPENDENTE}
             value={dipendenteId}
-            onChange={(e) => setDipendenteId(e.target.value)}
+            onChange={(e) => {
+              setDipendenteId(e.target.value);
+              setRichiestaDaConfermare(null);
+            }}
             disabled={invioInCorso}
           >
             <option value="">{TESTI.DIPENDENTE_PLACEHOLDER}</option>
@@ -126,7 +135,10 @@ export function AggiungiTimbraturaDialog({ dipendenti, dipendenteIdIniziale, onC
               value={data}
               min={inizioPeriodoModificabile()}
               max={dataRomaOggi()}
-              onChange={(e) => setData(e.target.value)}
+              onChange={(e) => {
+                setData(e.target.value);
+                setRichiestaDaConfermare(null);
+              }}
               disabled={invioInCorso}
             />
             <Input
@@ -154,19 +166,38 @@ export function AggiungiTimbraturaDialog({ dipendenti, dipendenteIdIniziale, onC
         <p className="mt-2 text-xs text-text-muted">{TESTI.AVVISO_SEQUENZA}</p>
         <p className="mt-1 text-xs text-text-muted">{TESTI.AVVISO_DIPENDENTE}</p>
 
-        <div className="mt-5 flex justify-end gap-3">
-          <Button variant="secondary" size="sm" disabled={invioInCorso} onClick={onChiudi}>
-            {TESTI.ANNULLA}
-          </Button>
-          <Button
-            size="sm"
-            loading={invioInCorso}
-            disabled={!dipendenteId || !motivoValido || !data || !ora}
-            onClick={() => void handleSalva()}
-          >
-            {TESTI.SALVA}
-          </Button>
-        </div>
+        {richiestaDaConfermare ? (
+          <div className="mt-5 rounded-md border border-warning-500/40 bg-warning-50 p-3">
+            <p className="text-sm text-text-primary">{richiestaDaConfermare}</p>
+            <div className="mt-3 flex justify-end gap-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={invioInCorso}
+                onClick={() => setRichiestaDaConfermare(null)}
+              >
+                {TESTI.ANNULLA}
+              </Button>
+              <Button size="sm" loading={invioInCorso} onClick={() => void handleSalva(true)}>
+                {TESTI.REGISTRA_COMUNQUE}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-5 flex justify-end gap-3">
+            <Button variant="secondary" size="sm" disabled={invioInCorso} onClick={onChiudi}>
+              {TESTI.ANNULLA}
+            </Button>
+            <Button
+              size="sm"
+              loading={invioInCorso}
+              disabled={!dipendenteId || !motivoValido || !data || !ora}
+              onClick={() => void handleSalva()}
+            >
+              {TESTI.SALVA}
+            </Button>
+          </div>
+        )}
       </div>
     </div>,
     document.body
