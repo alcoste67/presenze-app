@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { API_HEADERS, API_ROUTES } from "@/constants/api";
 import { BLOCCO_GIORNO_PRECEDENTE_TESTI } from "@/constants/bloccoGiornoPrecedente";
+import { CORREZIONI_TIMBRATURE_TESTI } from "@/constants/correzioniTimbrature";
 import { getMessaggioErroreApi } from "@/lib/errors";
 import type { TimbraturaLavorazioneInput } from "@/types/timbratureLavorazioni";
 
@@ -12,10 +13,13 @@ export type ChiudiTurnoPrecedenteRisposta = {
 export async function chiudiTurnoPrecedenteClient({
   data,
   ora,
+  oraFinePausa,
   lavorazioni,
 }: {
   data: string;
   ora: string;
+  // Turno rimasto in pausa: fine pausa con la dichiarazione accettata.
+  oraFinePausa?: string;
   lavorazioni?: TimbraturaLavorazioneInput[];
 }): Promise<ChiudiTurnoPrecedenteRisposta> {
   const { data: sessione, error } = await supabase.auth.getSession();
@@ -30,7 +34,20 @@ export async function chiudiTurnoPrecedenteClient({
       [API_HEADERS.CONTENT_TYPE]: API_HEADERS.APPLICATION_JSON,
       [API_HEADERS.AUTHORIZATION]: `${API_HEADERS.BEARER_PREFIX}${token}`,
     },
-    body: JSON.stringify({ data, ora, lavorazioni }),
+    body: JSON.stringify({
+      data,
+      ora,
+      lavorazioni,
+      finePausa: oraFinePausa
+        ? {
+            ora: oraFinePausa,
+            dichiarazione: {
+              versione: CORREZIONI_TIMBRATURE_TESTI.DICHIARAZIONE_RIENTRO.VERSIONE,
+              accettata: true,
+            },
+          }
+        : undefined,
+    }),
   });
 
   const payload = await risposta.json().catch(() => null);

@@ -50,6 +50,13 @@ export const CORREZIONI_TIMBRATURE_TESTI = {
     TESTO:
       "Dichiaro di essere arrivato sul luogo di lavoro alle ore {ORARIO} di oggi e di aver dimenticato di registrare l'entrata. Dichiaro inoltre che dal mio arrivo fino a questo momento non mi è accaduto alcun incidente, infortunio o altro evento rilevante per la sicurezza sul lavoro. Sono consapevole che questa dichiarazione viene conservata e che l'azienda può verificare e modificare l'orario indicato.",
   },
+  // Fine pausa dimenticata (stesse regole: nuova VERSIONE per ogni modifica).
+  // v1 provvisoria, in attesa di validazione del consulente del lavoro.
+  DICHIARAZIONE_RIENTRO: {
+    VERSIONE: "v1",
+    TESTO:
+      "Dichiaro di aver ripreso il lavoro alle ore {ORARIO} di oggi e di aver dimenticato di registrare la fine della pausa. Dichiaro inoltre che dalla ripresa fino a questo momento non mi è accaduto alcun incidente, infortunio o altro evento rilevante per la sicurezza sul lavoro. Sono consapevole che questa dichiarazione viene conservata e che l'azienda può verificare e modificare l'orario indicato.",
+  },
   ERRORI: {
     GENERICO: "Correzione non riuscita",
     DICHIARAZIONE_MANCANTE: "Per correggere l'entrata devi confermare la dichiarazione",

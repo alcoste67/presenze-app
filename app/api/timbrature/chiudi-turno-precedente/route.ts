@@ -2,13 +2,16 @@ import type { NextRequest } from "next/server";
 
 import { HTTP_STATUS } from "@/constants/api";
 import { BLOCCO_GIORNO_PRECEDENTE_TESTI } from "@/constants/bloccoGiornoPrecedente";
+import { CORREZIONI_TIMBRATURE_TESTI } from "@/constants/correzioniTimbrature";
 import { LAVORAZIONI_LIMITI, LAVORAZIONI_TESTI } from "@/constants/lavorazioni";
-import { TIMBRATURE } from "@/constants/stati";
+import { STATI, TIMBRATURE } from "@/constants/stati";
 import { estraiBearerToken } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isRecord } from "@/lib/typeGuards";
 import { dataRomaDi, dataRomaOggi, romaLocalToUtc } from "@/lib/timezoneRoma";
+import { calcolaStatoDaUltimaTimbratura } from "@/services/timbrature/calcolaStato";
 import { calcolaTurnoApertoENetteOre } from "@/services/timbrature/calcolaOreNetteTurnoAperto";
+import { validaSequenzaTimbratura } from "@/services/timbrature/validaSequenzaTimbratura";
 import { notificaAdminTurnoCorretto } from "@/services/timbrature/notificaAdminTurnoCorretto";
 import type { TimbraturaLavorazioneInput } from "@/types/timbratureLavorazioni";
 
@@ -21,6 +24,15 @@ const REGEX_ORARIO = /^([01]\d|2[0-3]):([0-5]\d)$/;
 function jsonErrore(errore: string, status: number) {
   return Response.json({ errore }, { status, headers: NO_STORE });
 }
+
+// Codici sollevati da registra_rientro_dichiarato() nel database.
+const ERRORI_RIENTRO_DB: Record<string, string> = {
+  CANTIVO_DIPENDENTE_NON_TROVATO: BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.NON_AUTORIZZATO,
+  CANTIVO_DICHIARAZIONE_MANCANTE: BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.DICHIARAZIONE_MANCANTE,
+  CANTIVO_NON_IN_PAUSA: BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.SEQUENZA,
+  CANTIVO_ORARIO_FINE_PAUSA: BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.ORARIO_FINE_PAUSA,
+  CANTIVO_ORARIO_USCITA: BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.ORARIO_USCITA_DOPO_PAUSA,
+};
 
 export async function POST(request: NextRequest): Promise<Response> {
   const accessToken = estraiBearerToken(request);
@@ -135,26 +147,81 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
 
   const ultimaTimbratura = eventi?.[0];
+  const statoAttuale = calcolaStatoDaUltimaTimbratura(ultimaTimbratura?.tipo);
+  let uscitaId: string;
 
-  const { data: nuovaTimbratura, error: erroreInsert } = await supabaseAdmin
-    .from("timbrature")
-    .insert({
-      user_id: dipendente.auth_user_id,
-      cantiere_id: ultimaTimbratura?.cantiere_id ?? null,
-      attivita_tipo: ultimaTimbratura?.attivita_tipo ?? null,
-      tipo: TIMBRATURE.USCITA,
-      azienda_id: dipendente.azienda_id,
-      created_at: orarioProposto.toISOString(),
-    })
-    .select("id")
-    .single();
+  if (statoAttuale === STATI.IN_PAUSA) {
+    // Turno rimasto in pausa: mai l'uscita direttamente dalla pausa. Serve
+    // la fine pausa dichiarata; fine pausa, dichiarazione e uscita si
+    // salvano insieme nel database, che ricontrolla sequenza e orari.
+    const finePausa = isRecord(body.finePausa) ? body.finePausa : null;
+    if (!finePausa || typeof finePausa.ora !== "string" || !REGEX_ORARIO.test(finePausa.ora)) {
+      return jsonErrore(
+        BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.FINE_PAUSA_OBBLIGATORIA,
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
+    const dichiarazione = CORREZIONI_TIMBRATURE_TESTI.DICHIARAZIONE_RIENTRO;
+    if (
+      !isRecord(finePausa.dichiarazione) ||
+      finePausa.dichiarazione.accettata !== true ||
+      finePausa.dichiarazione.versione !== dichiarazione.VERSIONE
+    ) {
+      return jsonErrore(
+        BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.DICHIARAZIONE_MANCANTE,
+        HTTP_STATUS.BAD_REQUEST
+      );
+    }
 
-  if (erroreInsert || !nuovaTimbratura) {
-    console.error("Errore chiusura turno precedente", erroreInsert);
-    return jsonErrore(
-      BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.GENERICO,
-      HTTP_STATUS.INTERNAL_SERVER_ERROR
-    );
+    const { data: esito, error: erroreRientro } = await supabaseAdmin.rpc("registra_rientro_dichiarato", {
+      p_dipendente_id: dipendente.id,
+      p_user_id: dipendente.auth_user_id,
+      p_orario: romaLocalToUtc(body.data, finePausa.ora).toISOString(),
+      p_uscita: orarioProposto.toISOString(),
+      p_dichiarazione_versione: dichiarazione.VERSIONE,
+      // Il testo salvato è ricostruito qui, mai preso dal client.
+      p_dichiarazione_testo: dichiarazione.TESTO.replace("{ORARIO}", finePausa.ora),
+      p_user_agent: request.headers.get("user-agent")?.slice(0, 500) ?? null,
+    });
+
+    if (erroreRientro || !isRecord(esito) || typeof esito.uscita_id !== "string") {
+      const messaggio = erroreRientro ? ERRORI_RIENTRO_DB[erroreRientro.message] : undefined;
+      if (messaggio) {
+        return jsonErrore(messaggio, HTTP_STATUS.CONFLICT);
+      }
+      console.error("Errore chiusura turno rimasto in pausa", erroreRientro);
+      return jsonErrore(
+        BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.GENERICO,
+        HTTP_STATUS.INTERNAL_SERVER_ERROR
+      );
+    }
+    uscitaId = esito.uscita_id;
+  } else {
+    if (!validaSequenzaTimbratura(statoAttuale, TIMBRATURE.USCITA).valida) {
+      return jsonErrore(BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.SEQUENZA, HTTP_STATUS.CONFLICT);
+    }
+
+    const { data: nuovaTimbratura, error: erroreInsert } = await supabaseAdmin
+      .from("timbrature")
+      .insert({
+        user_id: dipendente.auth_user_id,
+        cantiere_id: ultimaTimbratura?.cantiere_id ?? null,
+        attivita_tipo: ultimaTimbratura?.attivita_tipo ?? null,
+        tipo: TIMBRATURE.USCITA,
+        azienda_id: dipendente.azienda_id,
+        created_at: orarioProposto.toISOString(),
+      })
+      .select("id")
+      .single();
+
+    if (erroreInsert || !nuovaTimbratura) {
+      console.error("Errore chiusura turno precedente", erroreInsert);
+      return jsonErrore(
+        BLOCCO_GIORNO_PRECEDENTE_TESTI.ERRORI.GENERICO,
+        HTTP_STATUS.INTERNAL_SERVER_ERROR
+      );
+    }
+    uscitaId = nuovaTimbratura.id;
   }
 
   if (lavorazioniInput.length > 0) {
@@ -166,7 +233,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       .from("timbrature_lavorazioni")
       .upsert(
         lavorazioniUniche.map((lavorazione) => ({
-          timbratura_id: nuovaTimbratura.id,
+          timbratura_id: uscitaId,
           lavorazione_id: lavorazione.lavorazioneId,
           percentuale_avanzamento: lavorazione.percentualeAvanzamento,
           azienda_id: dipendente.azienda_id,
@@ -214,7 +281,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   });
 
   return Response.json(
-    { ok: true, id: nuovaTimbratura.id, cantiereId: ultimaTimbratura?.cantiere_id ?? null },
+    { ok: true, id: uscitaId, cantiereId: ultimaTimbratura?.cantiere_id ?? null },
     { headers: NO_STORE }
   );
 }

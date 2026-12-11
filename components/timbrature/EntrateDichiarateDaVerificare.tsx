@@ -82,7 +82,8 @@ export function EntrateDichiarateDaVerificare({ versione, onModifica, onVerifica
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-text-primary">{entrata.dipendente}</p>
                     <p className="text-xs text-text-muted">
-                      {TESTI.ORARIO_DICHIARATO}: {formattaDataOra.format(new Date(entrata.orarioAttuale))}
+                      {entrata.tipo === "RIENTRO" ? TESTI.FINE_PAUSA_DICHIARATA : TESTI.ORARIO_DICHIARATO}:{" "}
+                      {formattaDataOra.format(new Date(entrata.orarioAttuale))}
                     </p>
                     {entrata.dichiarazioneResaIl && (
                       <p className="text-xs text-text-muted">

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { TIMBRATURE } from "@/constants/stati";
 import { TIPO_CONTEGGIO_ORE } from "@/constants/tipoConteggioOre";
 import {
   dataRomaDi,
@@ -66,10 +67,12 @@ export async function verificaBloccoGiorno({
 
   if (turno) {
     if (dataRomaDi(turno.apertoDalle) < dataRomaOggi()) {
+      const ultima = eventi?.[0];
       return {
         tipo: "TURNO_APERTO",
         apertoDalle: turno.apertoDalle.toISOString(),
         oreNette: turno.oreNette,
+        inPausaDalle: ultima?.tipo === TIMBRATURE.PAUSA ? (ultima.created_at as string) : null,
       };
     }
 

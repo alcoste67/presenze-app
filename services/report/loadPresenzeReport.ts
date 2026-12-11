@@ -426,7 +426,7 @@ async function loadStatoModifiche(
           .from("timbrature_autocorrezioni")
           .select("timbratura_id")
           .eq("azienda_id", aziendaId)
-          .eq("tipo", "ENTRATA")
+          .in("tipo", ["ENTRATA", "RIENTRO"])
           .not("dichiarazione_testo", "is", null)
           .is("verificata_il", null)
           .in("timbratura_id", blocco),

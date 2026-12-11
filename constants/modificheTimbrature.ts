@@ -6,10 +6,11 @@ export const MODIFICHE_TIMBRATURE = {
 
 export const MODIFICHE_TIMBRATURE_TESTI = {
   DICHIARATE: {
-    TITOLO: "Entrate dichiarate da verificare",
+    TITOLO: "Orari dichiarati da verificare",
     DESCRIZIONE:
-      "Dipendenti che non avevano timbrato l'entrata e hanno dichiarato l'orario di arrivo. La giornata prosegue con l'orario dichiarato finché non lo confermi o lo modifichi.",
+      "Dipendenti che non avevano timbrato l'entrata o la fine della pausa e hanno dichiarato l'orario. La giornata prosegue con l'orario dichiarato finché non lo confermi o lo modifichi.",
     ORARIO_DICHIARATO: "Arrivo dichiarato",
+    FINE_PAUSA_DICHIARATA: "Fine pausa dichiarata",
     DICHIARAZIONE_RESA: "Dichiarazione resa alle",
     MOSTRA_TESTO: "Testo accettato",
     CONFERMA: "Conferma orario",

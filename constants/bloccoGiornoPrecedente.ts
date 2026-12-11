@@ -7,6 +7,10 @@ export const BLOCCO_GIORNO_PRECEDENTE_TESTI = {
     ETICHETTA_ORARIO: "Orario di uscita",
     CONFERMA: "Chiudi il turno",
     CHIUSO: "Turno chiuso, puoi timbrare",
+    IN_PAUSA_PREFIX: "Eri in pausa dalle",
+    IN_PAUSA_SUFFIX: "e non hai timbrato la fine della pausa: indica quando hai ripreso.",
+    ETICHETTA_FINE_PAUSA: "Fine pausa",
+    CONFERMA_DICHIARAZIONE: "Confermo la dichiarazione",
   },
   GIORNATA_VUOTA: {
     TITOLO: "Giustifica la giornata di ieri",
@@ -26,5 +30,10 @@ export const BLOCCO_GIORNO_PRECEDENTE_TESTI = {
       "L'orario di uscita deve essere dopo l'entrata del turno",
     TURNO_GIA_CHIUSO: "Il turno risulta già chiuso",
     TURNO_DI_OGGI: "Questo turno è di oggi, usa i pulsanti normali",
+    FINE_PAUSA_OBBLIGATORIA: "Indica l'orario di fine pausa",
+    DICHIARAZIONE_MANCANTE: "Per indicare la fine della pausa devi confermare la dichiarazione",
+    ORARIO_FINE_PAUSA: "La fine della pausa deve essere dopo l'inizio della pausa e nello stesso giorno",
+    ORARIO_USCITA_DOPO_PAUSA: "L'orario di uscita deve essere dopo la fine della pausa e nello stesso giorno",
+    SEQUENZA: "Il turno non risulta più da chiudere: ricarica la pagina",
   },
 } as const;

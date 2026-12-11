@@ -102,7 +102,7 @@ import { fetchBloccoGiornoPrecedente } from "@/services/timbrature/fetchBloccoGi
 import { chiudiTurnoPrecedenteClient } from "@/services/timbrature/chiudiTurnoPrecedenteClient";
 import { correggiTimbratura } from "@/services/timbrature/correggiTimbratura";
 import { BLOCCO_GIORNO_PRECEDENTE_TESTI } from "@/constants/bloccoGiornoPrecedente";
-import { BloccoGiornoPrecedente } from "@/components/timbrature/BloccoGiornoPrecedente";
+import { BloccoGiornoPrecedente, type ChiusuraTurnoInput } from "@/components/timbrature/BloccoGiornoPrecedente";
 import { BloccoDurantaGiornata } from "@/components/timbrature/BloccoDurantaGiornata";
 import type { BloccoGiornoPrecedente as BloccoGiornoPrecedenteInfo } from "@/types/bloccoGiornoPrecedente";
 import { CostiCommessaHome } from "@/components/commessa/CostiCommessaHome";
@@ -400,10 +400,7 @@ export default function HomePage() {
   // Data/ora scelte per chiudere un turno aperto da giorni fa: servono per
   // compilare la wizard lavorazioni (stessi passaggi obbligatori di
   // un'uscita normale) e per datare correttamente km/macchinari.
-  const [correzioneTurnoOrario, setCorrezioneTurnoOrario] = useState<{
-    data: string;
-    ora: string;
-  } | null>(null);
+  const [correzioneTurnoOrario, setCorrezioneTurnoOrario] = useState<ChiusuraTurnoInput | null>(null);
   const [chiusuraTurnoInCorso, setChiusuraTurnoInCorso] = useState(false);
   // Orario scelto correggendo un'uscita di oggi (banner "non risulta
   // ancora un'uscita oggi"): stessa idea di correzioneTurnoOrario ma per
@@ -1221,13 +1218,14 @@ export default function HomePage() {
   // macchinari, foto, km) quando il turno era su un cantiere. Se era su
   // una semplice attività (niente lavorazioni possibili) chiude subito,
   // ma propone comunque il popup km sulla data corretta.
-  const handleChiudiTurnoPrecedente = async (data: string, ora: string) => {
+  const handleChiudiTurnoPrecedente = async (chiusura: ChiusuraTurnoInput) => {
+    const { data } = chiusura;
     const cantiereTurno = ultimaTimbratura?.cantiere_id || null;
 
     if (!cantiereTurno) {
       try {
         setChiusuraTurnoInCorso(true);
-        await chiudiTurnoPrecedenteClient({ data, ora });
+        await chiudiTurnoPrecedenteClient(chiusura);
         toast.success(BLOCCO_GIORNO_PRECEDENTE_TESTI.TURNO_APERTO.CHIUSO);
         setBloccoGiorno(null);
         void refreshUltimaTimbratura(user?.id || null);
@@ -1245,7 +1243,7 @@ export default function HomePage() {
     try {
       setChiusuraTurnoInCorso(true);
       const lavorazioni = await loadLavorazioniAttiveCantiere(cantiereTurno);
-      setCorrezioneTurnoOrario({ data, ora });
+      setCorrezioneTurnoOrario(chiusura);
       mostraDialogLavorazioni({
         tipo: "CHIUDI_TURNO_PRECEDENTE",
         cantiereIdLavorazioni: cantiereTurno,
@@ -1781,8 +1779,7 @@ export default function HomePage() {
       if (!timbraturaId) {
         if (eraChiusuraTurno && orarioCorrezione) {
           const chiusura = await chiudiTurnoPrecedenteClient({
-            data: orarioCorrezione.data,
-            ora: orarioCorrezione.ora,
+            ...orarioCorrezione,
             lavorazioni: lavorazioniPayload,
           });
           timbraturaId = chiusura.id;
@@ -2368,7 +2365,7 @@ export default function HomePage() {
           <BloccoGiornoPrecedente
             blocco={bloccoGiorno}
             loadingChiusuraTurno={chiusuraTurnoInCorso}
-            onChiudiTurno={(data, ora) => void handleChiudiTurnoPrecedente(data, ora)}
+            onChiudiTurno={(chiusura) => void handleChiudiTurnoPrecedente(chiusura)}
             onRisolto={() => {
               setBloccoGiorno(null);
               void refreshUltimaTimbratura(user?.id || null);

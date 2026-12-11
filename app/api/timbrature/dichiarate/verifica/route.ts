@@ -31,7 +31,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     .update({ verificata_il: new Date().toISOString(), verificata_da: admin.id })
     .eq("id", body.autocorrezioneId)
     .eq("azienda_id", admin.azienda_id)
-    .eq("tipo", "ENTRATA")
+    .in("tipo", ["ENTRATA", "RIENTRO"])
     .is("verificata_il", null)
     .select("id")
     .maybeSingle();

@@ -1,5 +1,6 @@
 export type EntrataDichiarata = {
   id: string;
+  tipo: "ENTRATA" | "RIENTRO";
   timbraturaId: string;
   dipendente: string;
   orarioDichiarato: string;

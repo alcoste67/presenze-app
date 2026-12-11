@@ -294,7 +294,7 @@ export default function BackofficePresenzePage() {
               id: entrata.timbraturaId,
               createdAt: entrata.orarioAttuale,
               dipendente: entrata.dipendente,
-              tipoLabel: "Entrata",
+              tipoLabel: entrata.tipo === "RIENTRO" ? "Fine pausa" : "Entrata",
             })
           }
         />

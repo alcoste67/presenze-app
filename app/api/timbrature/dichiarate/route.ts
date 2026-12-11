@@ -15,7 +15,7 @@ function jsonErrore(errore: string, status: number) {
   return Response.json({ errore }, { status, headers: NO_STORE });
 }
 
-/** Entrate dichiarate dai dipendenti dell'azienda non ancora verificate dall'admin. */
+/** Entrate e fine pausa dichiarate dai dipendenti dell'azienda non ancora verificate dall'admin. */
 export async function GET(request: NextRequest): Promise<Response> {
   const admin = await autenticaAdminRichiesta(request);
   if (!admin) {
@@ -24,9 +24,9 @@ export async function GET(request: NextRequest): Promise<Response> {
 
   const { data: autocorrezioni, error } = await supabaseAdmin
     .from("timbrature_autocorrezioni")
-    .select("id, dipendente_id, timbratura_id, orario_dichiarato, dichiarazione_testo, dichiarazione_accettata_il")
+    .select("id, tipo, dipendente_id, timbratura_id, orario_dichiarato, dichiarazione_testo, dichiarazione_accettata_il")
     .eq("azienda_id", admin.azienda_id)
-    .eq("tipo", "ENTRATA")
+    .in("tipo", ["ENTRATA", "RIENTRO"])
     .not("dichiarazione_testo", "is", null)
     .is("verificata_il", null)
     .order("dichiarazione_accettata_il", { ascending: false })
@@ -57,6 +57,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     .filter((r) => orari.has(r.timbratura_id))
     .map((r) => ({
       id: r.id,
+      tipo: r.tipo === "RIENTRO" ? "RIENTRO" : "ENTRATA",
       timbraturaId: r.timbratura_id,
       dipendente: nomi.get(r.dipendente_id) || "—",
       orarioDichiarato: r.orario_dichiarato,
